@@ -15,3 +15,5 @@ weasyprint>=60
 # /video_audio. cryptg is its native AES; without it 100 MB crawls in pure Python.
 telethon>=1.40
 cryptg>=0.5
+# Serves the private HTTPS API (python -m bot.api). The bot itself never imports it.
+aiohttp>=3.11

@@ -25,4 +25,6 @@ COPY fonts ./fonts
 
 # A polling bot, not a server: it opens no port. Exactly one instance may run at
 # a time, since concurrent getUpdates calls fight over the same update queue.
+# The HTTPS API is a separate service from this same image, with its start command
+# set to "python -m bot.api" (see API.md).
 CMD ["python", "-m", "bot.main"]

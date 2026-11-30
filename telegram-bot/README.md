@@ -110,6 +110,21 @@ takes `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from <https://my.telegram.org>
 → API development tools. Without them, videos up to 20 MB still work. One pair
 serves every bot.
 
+## Without Telegram: the HTTPS API
+
+`python -m bot.api` serves the same features over HTTPS behind a secret, for use
+from [Dotpane](https://dotpane.com) panes when Telegram is blocked. It is a separate
+process sharing only the database. See [API.md](API.md).
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+TEST_DATABASE_URL=postgresql://... pytest tests   # a throwaway database: it is wiped
+```
+
+Without `TEST_DATABASE_URL` the API tests are skipped.
+
 ## Adding a command
 
 `bot/commands.py` holds the whole tree. Add an entry where it belongs:
