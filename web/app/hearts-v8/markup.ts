@@ -1,0 +1,8 @@
+// Static markup for /hearts-v8. The engine draws into the two canvases (the scene, drawn by the graphics chip, and over it the few things drawn by hand) and shows the signature and the replay button at the end; React never re-renders it.
+export const MARKUP = `
+  <canvas id="hv8-gl" tabindex="0" role="img" aria-label="A universe of eight billion small hearts, itself in the shape of a heart. One golden heart crosses it to a rose heart that is cracked. A clear spring rises around them, gold runs into her cracks and mends them, and the two dissolve into gold and rose ink that settles into a single heart. Her initial is written on it, it warms under a touch, opens down its middle and becomes a butterfly. The water rises as butterflies, the hearts of the sky wake and follow, and together they fly to the moon, where the water becomes a small home. Then the view comes close to the home: the whole universe of hearts gathers inside it, and the butterflies fly in and build one heart there, gold on one side and rose on the other."></canvas>
+  <canvas class="ov" id="hv8-ov" aria-hidden="true"></canvas>
+  <p class="sig fade" id="hv8-sig" aria-hidden="true">M<svg viewBox="0 0 100 94"><defs><linearGradient id="hv8-sg" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="#f0c76a"/><stop offset=".5" stop-color="#f0506f"/></linearGradient></defs><path fill="url(#hv8-sg)" d="M50 88 C 46 84, 6 60, 6 32 C 6 16, 18 6, 31 6 C 40 6, 47 11, 50 19 C 53 11, 60 6, 69 6 C 82 6, 94 16, 94 32 C 94 60, 54 84, 50 88 Z"/></svg>S</p>
+  <button class="again fade" id="hv8-again" type="button" aria-label="Play again">↻</button>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;

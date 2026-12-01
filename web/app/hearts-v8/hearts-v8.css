@@ -1,0 +1,14 @@
+/* /hearts-v8: the scene's canvas, a canvas over it for what is drawn by hand, a signature and a replay button. Scoped under .hv8. */
+.hv8 { color-scheme: dark; --bg: #0b0609; --ink: #f6e7da; --gold: #f0c76a; position: fixed; inset: 0; background: var(--bg); color: var(--ink); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .hv8 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .hv8 .ov { pointer-events: none; }
+  .hv8 .fade { opacity: 0; transition: opacity 1.6s ease; pointer-events: none; }
+  .hv8 .fade.on { opacity: 1; }
+  .hv8 .sig { position: absolute; left: 0; right: 0; bottom: calc(5vh + 62px + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; font: 400 clamp(30px, 8.4vw, 46px)/1 var(--font-hv8-script), "Great Vibes", "Snell Roundhand", cursive; color: #f8dc94; text-shadow: 0 1px 3px rgba(20, 8, 14, .7), 0 0 14px rgba(20, 8, 14, .75), 0 0 26px rgba(240, 199, 106, .35); }
+  .hv8 .sig svg { display: inline-block; width: .5em; height: .47em; margin: 0 .34em; vertical-align: .06em; overflow: visible; filter: drop-shadow(0 0 6px rgba(255, 110, 140, .55)); }
+  .hv8 .again { position: absolute; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); width: 46px; height: 46px; margin-left: -23px; padding: 0; font: 21px/1 serif; color: var(--gold); background: rgba(20, 12, 6, .45); border: 1px solid rgba(240, 199, 106, .45); border-radius: 50%; cursor: pointer; }
+  .hv8 .again.on { pointer-events: auto; }
+  .hv8 .again:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .hv8 .nope { position: absolute; inset: 0; margin: 0; display: none; align-items: center; justify-content: center; padding: 0 max(24px, env(safe-area-inset-left, 0px)); text-align: center; font: 16px/1.6 system-ui, sans-serif; color: var(--ink); }
+  .hv8.plain .nope { display: flex; }
+  @media (prefers-reduced-motion: reduce) { .hv8 .fade { transition-duration: .3s; } }
