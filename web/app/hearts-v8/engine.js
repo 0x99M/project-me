@@ -384,7 +384,7 @@ export function startHeartsV8(root) {
     " vec3 col=mix(mix(cool,warm,wf*(.6+.4*fract(aPos.w*5.7))),vec3(1.,.9,.7),min(1.,cr));",
     " vCol=vec4(col*a,a);vHeart=smoothstep(4.,8.,s);vSoft=smoothstep(1.5,7.,s);gl_PointSize=clamp(s,1.,uNear);}"
   ].join("\n"), [
-    "precision mediump float;varying vec4 vCol;varying float vHeart,vSoft;",
+    "precision highp float;varying vec4 vCol;varying float vHeart,vSoft;",
     "float dot2(vec2 v){return dot(v,v);}",
     "float sdH(vec2 p){p.x=abs(p.x);if(p.y+p.x>1.)return sqrt(dot2(p-vec2(.25,.75)))-.35355;",
     " return sqrt(min(dot2(p-vec2(0.,1.)),dot2(p-.5*max(p.x+p.y,0.))))*sign(p.x-p.y);}",
@@ -399,7 +399,7 @@ export function startHeartsV8(root) {
     "void main(){vec2 c=vec2(aCorner.x,aCorner.y-iB.w)*iA.zw;c.x*=iB.y;float cs=cos(iB.x),sn=sin(iB.x);",
     " vec2 p=iA.xy+vec2(c.x*cs-c.y*sn,c.x*sn+c.y*cs);p=uView.yz+(p-uView.yz)*uView.x;",
     " gl_Position=vec4(p/uRes*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);vUv=mix(iC.xy,iC.zw,aCorner+.5);vA=iB.z;}"
-  ].join("\n"), "precision mediump float;uniform sampler2D uTex;varying vec2 vUv;varying float vA;void main(){gl_FragColor=texture2D(uTex,vUv)*vA;}", ["aCorner", "iA", "iB", "iC"]);
+  ].join("\n"), "precision highp float;uniform sampler2D uTex;varying vec2 vUv;varying float vA;void main(){gl_FragColor=texture2D(uTex,vUv)*vA;}", ["aCorner", "iA", "iB", "iC"]);
   // Salsabil: a pure, clear spring. It rises from below; later an opening spreads in it where it takes wing.
   PR.water = program(VS_FULL, [
     "precision highp float;varying vec2 vUv;uniform vec2 uRes,uHole;uniform float uT,uLevel,uHoleR,uDim;uniform sampler2D uCau;",
@@ -1022,7 +1022,7 @@ export function startHeartsV8(root) {
 
   // ---------- the world
   let W = 0, H = 0, DPR = 1, dprCap = Math.min(window.devicePixelRatio || 1, 2), U = 1, sc0 = 1, scA = 1, flockK = 0.14;
-  let t = 0, last = 0, state = "", st0 = 0, hold = 0, adapt = true, pN = 0, pSum = 0, pLate = 0, pPrev = 0, pBase = 0, pStrikes = 0;
+  let t = 0, last = 0, state = "", st0 = 0, hold = 0, adapt = true, pN = 0, pSum = 0, pBad = 0, pStep = 0, pWas = 0, pBase = 0;
   const S = () => t - st0;
   const onEnter = {};
   function enter(s) { state = s; st0 = t; if (onEnter[s]) onEnter[s](); }
@@ -1668,6 +1668,7 @@ export function startHeartsV8(root) {
   onEnter.gather = function () {
     gEye = { x: eye.x, y: eye.y, z: eye.z, a: sky.alpha }; gHero = [(hero.x - HF.x) / HF.hs, (hero.y - HF.y) / HF.hs];
     doneT = 0; built = 0; inBeat = -1; G = 0; sG = 1; beatT = -1; sky.fx = 0; sky.fy = HCY;
+    homeSetup(IN.k); // the water in the home will be looked at closely: it is painted that sharply from here on
     const p = homePt(0, -24); ring(p[0], p[1], HF.hs * 14, HF.hs * 150, 1.7, "255,226,170", 2); vib(12); // the door's light goes out over the ground: come in
   };
   function heroIn(dt) { // the one who led them: off the roof, in at the door, once round the heart, and then to rest in the middle of it
@@ -1862,10 +1863,9 @@ export function startHeartsV8(root) {
   // ---------- the home: v7's, drawn so that the eye can come right up to it. Close to, its front goes clear (door and
   // windows fade), the water in it thins, and the small heart under its roof comes down and grows into the plan of
   // the heart that will be built inside: a dotted line, as every heart in these pages first was.
-  // The water in the home changes slowly, and is soft. So it is painted into a small picture of its own, thirty
-  // times a second at most and at the size the home has when they land; each frame only lays that picture down,
-  // however large the home has come to be drawn. (Painted straight onto the screen at that size, on a device that
-  // paints such things without its graphics chip, it was the dearest thing in the whole last scene.)
+  // The water in the home changes slowly. So it is painted into a picture of its own, thirty times a second at most,
+  // and each frame only lays that picture down. The picture is as sharp as the home is drawn: at the home's size when
+  // they land, and from the moment the eye starts towards it, at the size it will have close to.
   let homeCv = null, homeCx = null, homeCS = 1, homeAt = -1;
   function homeBody() {
     const hc = homeCx, CS = homeCS, w = homeCv.width, h = homeCv.height, inn = homeIn, thin = lerp(1, 0.26, inn), lwk = Math.pow(view.s, -0.5);
@@ -1878,7 +1878,7 @@ export function startHeartsV8(root) {
     let g = hc.createLinearGradient(0, -152, 0, 0); g.addColorStop(0, "rgba(176,240,251," + (0.3 * thin).toFixed(3) + ")"); g.addColorStop(0.5, "rgba(104,208,234," + (0.2 * thin).toFixed(3) + ")"); g.addColorStop(1, "rgba(64,180,224," + (0.34 * thin).toFixed(3) + ")");
     hc.fillStyle = g; hc.fillRect(-84, -160, 168, 168);
     for (let k = 0; k < 2; k++) { // the two nets of light, slid across in whole pixels
-      const o = hcau[k], v = CS * (k ? 0.8 : 0.55), ox = Math.round(mod((k ? -6 : 9) * t * v, o.T)), oy = Math.round(mod((k ? 6 : 4) * t * v, o.T));
+      const o = hcau[k], v = homeSize() * DPR * (k ? 0.8 : 0.55), ox = Math.round(mod((k ? -6 : 9) * t * v, o.T)), oy = Math.round(mod((k ? 6 : 4) * t * v, o.T));
       hc.setTransform(1, 0, 0, 1, ox, oy); hc.globalAlpha = (k ? 0.4 : 0.55) * lerp(1, 0.42, inn); hc.fillStyle = o.p;
       hc.fillRect(-ox, -oy, w, h);
     }
@@ -1888,12 +1888,12 @@ export function startHeartsV8(root) {
     hc.lineCap = "round"; hc.strokeStyle = "rgba(255,255,255," + (0.3 * lerp(1, 0.7, inn)).toFixed(3) + ")"; hc.lineWidth = 3.2 * lwk; hc.beginPath(); hc.moveTo(-57, -84); hc.lineTo(-10, -130); hc.stroke();
     hc.restore();
   }
-  function homeSetup() { // made when the screen takes its size
-    homeCS = homeSize() * DPR;
+  function homeSetup(zoom) { // made when the screen takes its size, and again when the eye starts towards the home
+    homeCS = homeSize() * DPR * zoom;
     if (!homeCv) { homeCv = document.createElement("canvas"); homeCx = homeCv.getContext("2d"); }
     homeCv.width = Math.ceil(184 * homeCS); homeCv.height = Math.ceil(180 * homeCS); homeAt = -1;
     hcau = [0.55, 0.8].map(function (f) { // the two nets of light, at their size
-      const T = Math.max(8, Math.round(CAU_N * f * homeCS)), c = document.createElement("canvas"); c.width = c.height = T; c.getContext("2d").drawImage(CAU, 0, 0, T, T);
+      const T = Math.max(8, Math.round(CAU_N * f * homeSize() * DPR)), c = document.createElement("canvas"); c.width = c.height = T; c.getContext("2d").drawImage(CAU, 0, 0, T, T);
       return { T: T, p: homeCx.createPattern(c, "repeat") };
     });
   }
@@ -2174,7 +2174,7 @@ export function startHeartsV8(root) {
   function resize() {
     const w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
     if (!w || !h) return;
-    const dpr = Math.min(dprCap, Math.max(0.7, Math.sqrt(2.6e6 / (w * h)))); // a large screen gets no more pixels than a phone would
+    const dpr = Math.min(dprCap, Math.max(0.7, Math.sqrt(4.2e6 / (w * h)))); // up to about four million pixels: a phone, a tablet and most laptops at their own sharpness (never more than twice the page's own units)
     if (w === W && h === H && dpr === DPR) return; // told of a new size that is the old one (a browser's own bars coming and going): nothing is made again
     const first = !W, kx = W ? w / W : 1, ky = H ? h / H : 1;
     W = w; H = h; U = Math.min(W, H); DPR = dpr;
@@ -2190,7 +2190,7 @@ export function startHeartsV8(root) {
       IN.sc = ((HIN * hs0) / Math.min((W * 0.84) / 88, (H * 0.52) / 82)) * (RM ? 1.5 : 1.2); // with fewer of them, each is a little larger
       IN.dusk = Math.max(12, Math.min(0.1 * H, 0.6 * (sigTop - yF)));
     }
-    homeSetup(); ovAt = -1;
+    homeSetup(at(state) >= at("gather") ? IN.k : 1); ovAt = -1;
     ovHas = true;
     if (first) return;
     for (let i = 0; i < N; i++) { if (fst[i] === 0) { fx[i] = fhx[i] * W; fy[i] = fhy[i] * H; } else { fx[i] *= kx; fy[i] *= ky; } }
@@ -2255,7 +2255,7 @@ export function startHeartsV8(root) {
     R = rng(20270313 + 7919 * runs++);
     sigEl.classList.remove("on"); againBtn.classList.remove("on");
     voy = 0; cam = 0; camV = 0; homeVis = 0; homeFill = 0; homeGlow = 0; melted = 0; landed = false; allWake = false; moonCall = 0; arrived = false;
-    homeIn = 0; plan = 0; planG = 0; inGlow = 0; inBeat = -1; built = 0; doneT = 0;
+    homeIn = 0; plan = 0; planG = 0; inGlow = 0; inBeat = -1; built = 0; doneT = 0; if (homeCv && homeCS !== homeSize() * DPR) homeSetup(1);
     wet = false; wl = 1e5; liftR = 0; lifting = false; waterDim = 1;
     view.s = 1; sky.warm = 0; sky.beat = 0; sky.alpha = 1; sky.sw = 0; sky.front = 1e4; sky.crest = 0; count = BIL; countA = 0; heroA = 0; sceneA = 1; tapBeat = 0;
     ink.on = false; inkFree(); inkReady(); // the ink's water is made ready now, so that nothing has to be made when the story reaches it
@@ -2290,6 +2290,26 @@ export function startHeartsV8(root) {
     } catch { /* then each is made ready when the story reaches it, as before */ }
     ink.on = false; gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); ic = 0;
     bakeBegin();
+  }
+
+  // ---------- For looking into how a device is doing. Opened with ?info (or #info) the page says, in a corner, how
+  // many pixels it is drawing, how fast, and on what: enough to tell a slow device from a soft picture.
+  let infoTick = null, infoEl = null, bakeWait = 0;
+  if (/[?&#]info\b/.test(window.location.search + window.location.hash)) {
+    const el = document.createElement("pre"), ri = gl.getExtension("WEBGL_debug_renderer_info"), gpu = String(ri ? gl.getParameter(ri.UNMASKED_RENDERER_WEBGL) : "?").replace(/^ANGLE \(|\)$/g, "").slice(0, 64);
+    el.style.cssText = "position:absolute;left:8px;top:calc(8px + env(safe-area-inset-top,0px));margin:0;padding:6px 8px;font:11px/1.4 ui-monospace,Menlo,monospace;color:#f6e7da;background:rgba(0,0,0,.6);border-radius:6px;pointer-events:none;white-space:pre-wrap;max-width:calc(100% - 32px);z-index:5";
+    root.appendChild(el); infoEl = el;
+    let n = 0, sum = 0, late = 0, worst = 0, slowest = 0;
+    infoTick = function (raw) {
+      if (raw > 0.5) return;
+      n++; sum += raw; if (raw > 0.022) late++; if (raw > worst) worst = raw;
+      if (sum < 1) return;
+      if (worst > slowest && t > 3) slowest = worst;
+      el.textContent = "screen " + W + "x" + H + " @" + (+(window.devicePixelRatio || 1).toFixed(2)) + "   drawn " + glc.width + "x" + glc.height + " (x" + DPR.toFixed(2) + ")\n" +
+        (n / sum).toFixed(0) + " frames/s   late " + Math.round((100 * late) / n) + "%   worst " + Math.round(worst * 1000) + " ms (ever " + Math.round(slowest * 1000) + ")\n" +
+        "scene " + state + "   fewer pixels: " + (pStep ? (adapt ? "trying" : dprCap === pBase ? "tried, undone" : "yes") : "no") + "   ink " + (inkBroken ? "no" : "yes") + "   moon " + (moon.ready ? "ready" : moon.step + "/" + 6 * MOON_BANDS) + "\n" + gpu;
+      n = sum = late = worst = 0;
+    };
   }
 
   // ---------- the loop
@@ -2334,29 +2354,32 @@ export function startHeartsV8(root) {
     if (!last) { last = now; return; }
     const raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now; t += dt;
     if (!W) { resize(); if (!W) return; warmUp(); reset(); }
-    moonBake(1);
+    if (raw < 0.021 || ++bakeWait >= 3) { bakeWait = 0; moonBake(1); } // the moon is worked out a little each frame; on a device already running late, only every third
     tick(dt);
     draw();
+    if (infoTick) infoTick(raw);
     pace(raw, now);
   }
-  // If the device cannot keep up, draw fewer pixels rather than drop frames. If two steps down change nothing, it was
-  // never the pixels (a display held to thirty frames a second, say): put them back and leave it alone. One late
-  // frame now and then is not a reason; a steady share of them is.
+  // If a device truly cannot keep up, it draws somewhat fewer pixels: once, by a little, and only on good evidence.
+  // Nothing is judged while the page is still setting itself up (every device is slow then), and the picture is
+  // never taken below four fifths of its sharpness: a page that has gone soft looks far worse than one that now and
+  // then drops a frame. What is weighed is the average time a frame takes over four seconds, twice running; and if
+  // drawing fewer pixels did not help (a display held to thirty frames a second, say), they are put back for good.
   function pace(raw, now) {
-    if (!adapt || raw > 0.25) return;
-    if (!hold) hold = now + 2000;
-    if (now < hold) { pN = pSum = pLate = 0; return; }
-    pN++; pSum += Math.min(raw, 0.05); if (raw > 0.022) pLate++;
-    if (pN < 75) return;
-    const mean = pSum / pN, late = pLate / pN; pN = pSum = pLate = 0;
-    if (pPrev) { // the step just taken: did it help?
-      if (mean > pPrev * 0.93) { if (++pStrikes >= 2) { dprCap = pBase; adapt = false; resize(); return; } }
-      else { pStrikes = 0; pBase = 0; }
-      pPrev = 0;
+    if (!adapt || raw > 0.25) return; // a pause (the page hidden, a finger on the browser's bars) is not slowness
+    if (!moon.ready || at(state) < at("meet")) { hold = now + 2500; pN = pSum = 0; return; }
+    if (now < hold) { pN = pSum = 0; return; }
+    pN++; pSum += Math.min(raw, 0.1);
+    if (pN < 240) return;
+    const mean = pSum / pN; pN = pSum = 0;
+    if (!pStep) { // at full sharpness
+      if (mean < 0.0235 || DPR < 1.25) { pBad = 0; return; } // (slower than forty-odd frames a second is what counts)
+      if (++pBad < 2) return;
+      pBase = dprCap; pWas = mean; pStep = 1; dprCap = DPR * 0.82; hold = now + 1000; resize();
+    } else { // one step softer: did that help?
+      adapt = false;
+      if (mean > pWas * 0.88) { dprCap = pBase; resize(); }
     }
-    if (late < 0.15 || DPR <= 0.72) return;
-    if (!pBase) pBase = dprCap;
-    pPrev = mean; dprCap = Math.max(0.7, DPR * (late > 0.6 ? 0.72 : 0.84)); hold = now + 500; resize();
   }
   if (document.fonts && document.fonts.load) { document.fonts.load("30px " + FONT).then(function () { fontIn = 1; }, function () {}); document.fonts.load("300 24px " + NUMF).catch(function () {}); }
   resize();
@@ -2367,6 +2390,7 @@ export function startHeartsV8(root) {
   return function () {
     dead = true; cancelAnimationFrame(raf);
     for (const l of listeners) l[0].removeEventListener(l[1], l[2], l[3]);
+    if (infoEl) infoEl.remove();
     inkFree(); const lose = gl.getExtension("WEBGL_lose_context");
     if (lose) setTimeout(function () { if (!glc.isConnected) lose.loseContext(); }, 0); // (a page that is only being set up twice over, as when it is being worked on, keeps it)
   };
