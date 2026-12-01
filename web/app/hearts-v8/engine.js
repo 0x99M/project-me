@@ -1668,7 +1668,7 @@ export function startHeartsV8(root) {
   onEnter.gather = function () {
     gEye = { x: eye.x, y: eye.y, z: eye.z, a: sky.alpha }; gHero = [(hero.x - HF.x) / HF.hs, (hero.y - HF.y) / HF.hs];
     doneT = 0; built = 0; inBeat = -1; G = 0; sG = 1; beatT = -1; sky.fx = 0; sky.fy = HCY;
-    homeSetup(IN.k); // the water in the home will be looked at closely: it is painted that sharply from here on
+    homeUse(1); // the water in the home will be looked at closely: from here on it is painted that sharply
     const p = homePt(0, -24); ring(p[0], p[1], HF.hs * 14, HF.hs * 150, 1.7, "255,226,170", 2); vib(12); // the door's light goes out over the ground: come in
   };
   function heroIn(dt) { // the one who led them: off the roof, in at the door, once round the heart, and then to rest in the middle of it
@@ -1888,15 +1888,19 @@ export function startHeartsV8(root) {
     hc.lineCap = "round"; hc.strokeStyle = "rgba(255,255,255," + (0.3 * lerp(1, 0.7, inn)).toFixed(3) + ")"; hc.lineWidth = 3.2 * lwk; hc.beginPath(); hc.moveTo(-57, -84); hc.lineTo(-10, -130); hc.stroke();
     hc.restore();
   }
-  function homeSetup(zoom) { // made when the screen takes its size, and again when the eye starts towards the home
-    homeCS = homeSize() * DPR * zoom;
-    if (!homeCv) { homeCv = document.createElement("canvas"); homeCx = homeCv.getContext("2d"); }
-    homeCv.width = Math.ceil(184 * homeCS); homeCv.height = Math.ceil(180 * homeCS); homeAt = -1;
-    hcau = [0.55, 0.8].map(function (f) { // the two nets of light, at their size
-      const T = Math.max(8, Math.round(CAU_N * f * homeSize() * DPR)), c = document.createElement("canvas"); c.width = c.height = T; c.getContext("2d").drawImage(CAU, 0, 0, T, T);
-      return { T: T, p: homeCx.createPattern(c, "repeat") };
+  let homeC = null; // two such pictures, both made when the screen takes its size: [0] at the home's size when they land, [1] at its size close to
+  function homeSetup() {
+    homeC = [1, IN.k].map(function (zoom) {
+      const cs = homeSize() * DPR * zoom, cv = document.createElement("canvas"), cx = cv.getContext("2d");
+      cv.width = Math.ceil(184 * cs); cv.height = Math.ceil(180 * cs);
+      return { cv: cv, cx: cx, cs: cs, nets: [0.55, 0.8].map(function (f) { // the two nets of light, at their size
+        const T = Math.max(8, Math.round(CAU_N * f * homeSize() * DPR)), c = document.createElement("canvas"); c.width = c.height = T; c.getContext("2d").drawImage(CAU, 0, 0, T, T);
+        return { T: T, p: cx.createPattern(c, "repeat") };
+      }) };
     });
+    homeUse(at(state) >= at("gather") ? 1 : 0);
   }
+  function homeUse(k) { const o = homeC[k]; homeCv = o.cv; homeCx = o.cx; homeCS = o.cs; hcau = o.nets; homeAt = -1; } // which of the two is painted and laid down
   function drawHome() {
     if (homeVis <= 0.01) return;
     const hs = HF.hs, fill = homeFill, glow = homeGlow * (0.88 + 0.12 * Math.min(1, pulse(t * 0.8)));
@@ -2190,7 +2194,7 @@ export function startHeartsV8(root) {
       IN.sc = ((HIN * hs0) / Math.min((W * 0.84) / 88, (H * 0.52) / 82)) * (RM ? 1.5 : 1.2); // with fewer of them, each is a little larger
       IN.dusk = Math.max(12, Math.min(0.1 * H, 0.6 * (sigTop - yF)));
     }
-    homeSetup(at(state) >= at("gather") ? IN.k : 1); ovAt = -1;
+    homeSetup(); ovAt = -1;
     ovHas = true;
     if (first) return;
     for (let i = 0; i < N; i++) { if (fst[i] === 0) { fx[i] = fhx[i] * W; fy[i] = fhy[i] * H; } else { fx[i] *= kx; fy[i] *= ky; } }
@@ -2255,7 +2259,7 @@ export function startHeartsV8(root) {
     R = rng(20270313 + 7919 * runs++);
     sigEl.classList.remove("on"); againBtn.classList.remove("on");
     voy = 0; cam = 0; camV = 0; homeVis = 0; homeFill = 0; homeGlow = 0; melted = 0; landed = false; allWake = false; moonCall = 0; arrived = false;
-    homeIn = 0; plan = 0; planG = 0; inGlow = 0; inBeat = -1; built = 0; doneT = 0; if (homeCv && homeCS !== homeSize() * DPR) homeSetup(1);
+    homeIn = 0; plan = 0; planG = 0; inGlow = 0; inBeat = -1; built = 0; doneT = 0; if (homeC) homeUse(0);
     wet = false; wl = 1e5; liftR = 0; lifting = false; waterDim = 1;
     view.s = 1; sky.warm = 0; sky.beat = 0; sky.alpha = 1; sky.sw = 0; sky.front = 1e4; sky.crest = 0; count = BIL; countA = 0; heroA = 0; sceneA = 1; tapBeat = 0;
     ink.on = false; inkFree(); inkReady(); // the ink's water is made ready now, so that nothing has to be made when the story reaches it
@@ -2290,6 +2294,29 @@ export function startHeartsV8(root) {
     } catch { /* then each is made ready when the story reaches it, as before */ }
     ink.on = false; gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); ic = 0;
     bakeBegin();
+  }
+
+  // The same for the canvas above. Whatever is drawn by hand (the two hearts, the one heart closed and opening, the
+  // letter's guide, the count, the home filling and full and clear) is drawn once now, and made to be really painted
+  // by being looked at, before it is wiped: a browser, too, makes its own shaders the first time each kind of paint
+  // is used, and reads a function's code the first time it is called.
+  function warmHand() {
+    try {
+      const keep = [homeVis, homeFill, homeGlow, homeIn, plan, planG, countA, hero.x, hero.y];
+      HF = homeFrame(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      drawBroken(W * 0.3, H * 0.3, scA, 1); drawWhole(HSP.gold, W * 0.7, H * 0.3, scA, 1);
+      for (const o of [0, 0.5]) {
+        ctx.save(); ctx.translate(W / 2, H * 0.55); ctx.scale(sc0, sc0);
+        drawButterfly(ctx, { palL: PAL[0], palR: PAL[3], open: o, flap: 1 - 0.3 * o, detail: 2, vein: 1, pearl: 1, lw: Math.max(1.5, 0.9 / sc0), letters: 1, fill: 0.5 });
+        ctx.restore();
+      }
+      hero.x = W / 2; hero.y = H * 0.55; drawGuide(); countA = 1; drawCount();
+      homeVis = 1; homeGlow = 1; homeFill = 0.5; drawHome(); // filling, with its door and windows
+      homeFill = 1; homeIn = 0.5; plan = 0.6; planG = 0.5; homeUse(1); drawHome(); homeUse(0); // full, going clear, with the plan of the heart, and painted at its larger size
+      const c = document.createElement("canvas"); c.width = c.height = 2; c.getContext("2d").drawImage(ov, 0, 0, 2, 2); // looked at, so that it is painted
+      homeVis = keep[0]; homeFill = keep[1]; homeGlow = keep[2]; homeIn = keep[3]; plan = keep[4]; planG = keep[5]; countA = keep[6]; hero.x = keep[7]; hero.y = keep[8]; homeAt = -1;
+    } catch { /* then each is made ready the first time it is drawn, as before */ }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, ov.width, ov.height); ovHas = true;
   }
 
   // ---------- For looking into how a device is doing. Opened with ?info (or #info) the page says, in a corner, how
@@ -2353,7 +2380,7 @@ export function startHeartsV8(root) {
     raf = requestAnimationFrame(frame);
     if (!last) { last = now; return; }
     const raw = (now - last) / 1000, dt = Math.min(raw, 0.05); last = now; t += dt;
-    if (!W) { resize(); if (!W) return; warmUp(); reset(); }
+    if (!W) { resize(); if (!W) return; warmUp(); reset(); warmHand(); }
     if (raw < 0.021 || ++bakeWait >= 3) { bakeWait = 0; moonBake(1); } // the moon is worked out a little each frame; on a device already running late, only every third
     tick(dt);
     draw();
@@ -2384,7 +2411,7 @@ export function startHeartsV8(root) {
   if (document.fonts && document.fonts.load) { document.fonts.load("30px " + FONT).then(function () { fontIn = 1; }, function () {}); document.fonts.load("300 24px " + NUMF).catch(function () {}); }
   resize();
   if (W) warmUp();
-  if (W) reset();
+  if (W) { reset(); warmHand(); }
   raf = requestAnimationFrame(frame);
 
   return function () {
