@@ -197,22 +197,24 @@ export function startHeartsV7(root) {
       g.save(); g.rotate(th); g.globalAlpha *= o.letters; g.fillStyle = "rgba(255,236,196,.8)"; g.fillText("S", 21, -38); g.restore();
     }
     g.restore();
-    drawBody(g, smooth(0.3, 0.9, e), o.lw, !!o.palL.rim);
+    if (!o.nobody) drawBody(g, smooth(0.3, 0.9, e), o.lw, !!o.palL.rim);
   }
 
-  // ---------- sprites: every butterfly in the flock is stamped from these. Columns 0..9 open the heart into a
-  // butterfly; columns 10..19 lift the wings. Three sizes, so a small butterfly is never a shrunken large one.
-  const CELL = { x0: -90, y0: -88, w: 180, h: 146 }, FRAMES = 10, FLMAX = 78 * RAD;
+  // ---------- sprites: every butterfly in the flock is stamped from these: twenty steps from the closed heart to the
+  // open butterfly, in three sizes so a small one is never a shrunken large one. A wingbeat needs no pictures of its
+  // own: seen from above, lifted wings are only narrower, so the open butterfly is drawn narrower, as smoothly as
+  // the wings move.
+  const CELL = { x0: -90, y0: -88, w: 180, h: 121 }, FRAMES = 20, FLMIN = Math.cos(78 * RAD);
   const MIPS = [];
   (function () {
     for (const span of [30, 60, 120]) {
       const k = span / 172, cw = Math.ceil(CELL.w * k), ch = Math.ceil(CELL.h * k);
-      const c = document.createElement("canvas"); c.width = cw * FRAMES * 2; c.height = ch * PAL.length;
+      const c = document.createElement("canvas"); c.width = cw * FRAMES; c.height = ch * PAL.length;
       const g = c.getContext("2d"), detail = span >= 120 ? 2 : span >= 60 ? 1 : 0, lw = Math.max(1.5, 0.85 / k);
-      for (let p = 0; p < PAL.length; p++) for (let f = 0; f < FRAMES * 2; f++) {
+      for (let p = 0; p < PAL.length; p++) for (let f = 0; f < FRAMES; f++) {
         g.save(); g.beginPath(); g.rect(f * cw, p * ch, cw, ch); g.clip(); g.globalAlpha = PAL[p].a || 1;
         g.translate(f * cw - CELL.x0 * k, p * ch - CELL.y0 * k); g.scale(k, k);
-        drawButterfly(g, { palL: PAL[p], palR: PAL[p], open: f < FRAMES ? f / (FRAMES - 1) : 1, flap: f < FRAMES ? 1 : Math.cos(((f - FRAMES) / (FRAMES - 1)) * FLMAX), detail: detail, vein: 1, pearl: 1, lw: lw, letters: 0, fill: 0 });
+        drawButterfly(g, { palL: PAL[p], palR: PAL[p], open: f / (FRAMES - 1), flap: 1, detail: detail, vein: 1, pearl: 1, lw: lw, letters: 0, fill: 0 });
         g.restore();
       }
       MIPS.push({ c: c, k: k, cw: cw, ch: ch });
@@ -240,6 +242,11 @@ export function startHeartsV7(root) {
   const DOTS = [dot("255,214,130", 32), dot("255,130,160", 32), dot("255,246,226", 32), dot("150,226,246", 32)];
   const HEARTS = [miniHeart(PAL[0]), miniHeart(PAL[3]), miniHeart(PAL[6])];
   const HAZE_GOLD = haze("255,206,128", 128), HAZE_ROSE = haze("255,112,146", 128), HAZE_WARM = haze("255,226,186", 128), HAZE_AQUA = haze("120,214,240", 128), HAZE_MOON = haze("255,243,218", 128);
+  function hazePair(w, dx, a) { // gold on the left and rose on the right, as one picture
+    const o = document.createElement("canvas"); o.width = w; o.height = 128; const g = o.getContext("2d");
+    g.globalCompositeOperation = "lighter"; g.drawImage(HAZE_GOLD, 0, 0); g.globalAlpha = a; g.drawImage(HAZE_ROSE, dx, 0); return o;
+  }
+  const HAZE_DUO = hazePair(134, 6, 0.84), HAZE_PAIR = hazePair(160, 32, 1);
 
   // ---------- clear water: a net of light, bright where two cells meet, as the sun falls through ripples
   const CAU_N = 192;
@@ -331,8 +338,13 @@ export function startHeartsV7(root) {
   }
 
   // ---------- the world
-  let W = 0, H = 0, DPR = 1, dprCap = Math.min(window.devicePixelRatio || 1, 2), U = 1, sc0 = 1, flockK = 0.14, bgGrad = null;
-  let t = 0, last = 0, state = "", st0 = 0, slow = 0, frames = 0;
+  let W = 0, H = 0, DPR = 1, dprCap = Math.min(window.devicePixelRatio || 1, 2), U = 1, sc0 = 1, flockK = 0.14;
+  let t = 0, last = 0, state = "", st0 = 0, hold = 0, adapt = true, pN = 0, pSum = 0, pLate = 0, pPrev = 0, pBase = 0, pStrikes = 0;
+  // what never changes between one frame and the next is painted once: the night, the water's still part, the
+  // sleeping hearts, the moon once it has landed, and the butterfly once it has opened
+  const BG = document.createElement("canvas"), WL = root.querySelector("#hv7-wl"), SEA = document.createElement("canvas");
+  let wctx = null, ws = 1, cau1 = null, cau2 = null, cauT1 = 1, cauT2 = 1, SLEEP = null, MOONC = null, HEROC = null, HALFC = null, WARMC = null, hcau = null, wlOn = false, coarse = false;
+  const SB = 4;
   const S = () => t - st0;
   function enter(s) { state = s; st0 = t; }
   const ptr = { x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, sp: 0, down: false, id: -1, t0: 0, moved: 0, still: 0, seen: -1e9, mouse: false, up: -1e9 };
@@ -348,7 +360,6 @@ export function startHeartsV7(root) {
   let wet = false, liftR = 0, liftEnd = 1, hintN = -1, allWake = false;
   const lift = { x: 0, y: 0 };
   let voy = 0, flap0 = 0, cam = 0, camV = 0, homeVis = 0, homeFill = 0, homeGlow = 0, melted = 0, landed = false, landT = 0, HF = null;
-  let seaGrad = null, seaLight = null, cauPat = null;
   function moonPose(v) { // small in the sky until the flight; then it grows, sinks, and is the ground they come home to
     const e = easeIO(v), port = H >= W, r0 = U * 0.062, r1 = Math.max(U * 0.8, W * 0.62), r = r0 * Math.pow(r1 / r0, e);
     const x = lerp(W * (port ? 0.77 : 0.84), W / 2, smooth(0, 0.6, v)), y = lerp(H * (port ? 0.115 : 0.17), H * 0.62, e) + r * smooth(0.3, 1, e);
@@ -364,7 +375,7 @@ export function startHeartsV7(root) {
 
   // the flock: the great heart's own first, then a few who never settle, then the ones who stay the colour of water
   let N = 0, Nf = 0, Nw0 = 0;
-  let fx, fy, fvx, fvy, fhd, fph, fpr, fsz, fwk, fhx, fhy, fr0, fa0, fr1, fa1, fdl, ftl, foa, fow, forr, fn1, fn2, fbl, fpx, fpy, frl, fds, fcol, fwc, fpk, fst, ffr;
+  let fx, fy, fvx, fvy, fhd, fph, fpr, fsz, fwk, fhx, fhy, fr0, fa0, fr1, fa1, fdl, ftl, foa, fow, forr, fn1, fn2, fbl, fpx, fpy, frl, fds, ffl, fcol, fwc, fpk, fst, fsb;
   function initFlock() {
     let base = clamp(Math.round((W * H) / 820), 260, 820); if (RM) base = Math.round(base * 0.6);
     N = base + Math.round(base * 0.17); Nw0 = base;
@@ -373,7 +384,8 @@ export function startHeartsV7(root) {
     fx = F(); fy = F(); fvx = F(); fvy = F(); fhd = F(); fph = F(); fpr = F(); fsz = F(); fwk = F(); fhx = F(); fhy = F();
     fr0 = F(); fa0 = F(); fr1 = F(); fa1 = F(); fdl = F(); ftl = F(); foa = F(); fow = F(); forr = F(); fn1 = F(); fn2 = F();
     fbl = F(); fpx = F(); fpy = F(); frl = F(); fds = F();
-    fcol = B(); fwc = B(); fpk = B(); fst = B(); ffr = B();
+    ffl = F(); ffl.fill(1);
+    fcol = B(); fwc = B(); fpk = B(); fst = B(); fsb = B();
     const T = formationTargets(Nf);
     const cols = Math.max(1, Math.round(Math.sqrt((N * W) / H))), rows = Math.ceil(N / cols), cells = [];
     for (let k = 0; k < cols * rows; k++) cells.push(k);
@@ -386,7 +398,7 @@ export function startHeartsV7(root) {
       fcol[i] = i < Nw0 ? fam + (v < 0.56 ? 0 : v < 0.8 ? 1 : 2) : v < 0.6 ? 6 : 7;
       fwc[i] = R() < 0.6 ? 6 : 7; fst[i] = UNBORN; fbl[i] = RM ? rnd(1.2, 1.8) : rnd(2, 3.3);
       if (i < Nf) { fr0[i] = T[i].r0; fa0[i] = T[i].a0; fr1[i] = T[i].r1; fa1[i] = T[i].a1; fdl[i] = 0.3 + clamp((fr0[i] * Math.cos(fa0[i])) / 82, 0, 1) * 1.9 + rnd(0, 0.35); }
-      fsz[i] = rnd(0.84, 1.18); fph[i] = rnd(0, TAU); ftl[i] = rnd(-0.34, 0.34);
+      fsz[i] = rnd(0.84, 1.18); fph[i] = rnd(0, TAU); ftl[i] = rnd(-0.34, 0.34); fsb[i] = clamp(Math.floor((fsz[i] - 0.84) / 0.085), 0, SB - 1);
       foa[i] = rnd(0, TAU); fow[i] = rnd(0.5, 1.5) * (R() < 0.5 ? -1 : 1); forr[i] = 0.07 + 0.36 * Math.sqrt(R());
       fn1[i] = rnd(1.1, 3.1); fn2[i] = rnd(0, TAU);
     }
@@ -487,20 +499,78 @@ export function startHeartsV7(root) {
     const w = root.clientWidth || window.innerWidth, h = root.clientHeight || window.innerHeight;
     if (!w || !h) return;
     const first = !W, kx = W ? w / W : 1, ky = H ? h / H : 1;
-    W = w; H = h; DPR = dprCap; U = Math.min(W, H);
+    W = w; H = h; U = Math.min(W, H);
+    DPR = Math.min(dprCap, Math.max(0.7, Math.sqrt(2.6e6 / (W * H)))); // a large screen gets no more pixels than a phone would
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     sc0 = Math.min(U * 0.0047, 2.5);
     flockK = clamp(U * 0.058, 20, 36) / 172;
-    bgGrad = ctx.createRadialGradient(W / 2, H * 0.44, 0, W / 2, H * 0.44, Math.max(W, H) * 0.78);
-    bgGrad.addColorStop(0, "#2b1021"); bgGrad.addColorStop(0.42, "#190a13"); bgGrad.addColorStop(1, "#0b0609");
-    seaGrad = ctx.createLinearGradient(0, 0, 0, H); seaGrad.addColorStop(0, "#14687e"); seaGrad.addColorStop(0.45, "#0b4358"); seaGrad.addColorStop(1, "#062532");
-    seaLight = ctx.createLinearGradient(0, 0, 0, H); seaLight.addColorStop(0, "rgba(170,240,250,.26)"); seaLight.addColorStop(0.4, "rgba(96,206,232,.1)"); seaLight.addColorStop(1, "rgba(60,176,222,.05)");
+    layers();
     if (first) return;
     for (let i = 0; i < N; i++) { if (fst[i] === 0) { fx[i] = fhx[i] * W; fy[i] = fhy[i] * H; } else { fx[i] *= kx; fy[i] *= ky; } }
     for (const hf of halves) { hf.x *= kx; hf.y *= ky; hf.hx *= kx; hf.hy *= ky; }
     hero.x *= kx; hero.y *= ky; trail.length = 0;
   }
-
+  function layers() {
+    // the night
+    BG.width = cv.width; BG.height = cv.height;
+    let g = BG.getContext("2d", { alpha: false }); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    let gr = g.createRadialGradient(W / 2, H * 0.44, 0, W / 2, H * 0.44, Math.max(W, H) * 0.78);
+    gr.addColorStop(0, "#2b1021"); gr.addColorStop(0.42, "#190a13"); gr.addColorStop(1, "#0b0609");
+    g.fillStyle = gr; g.fillRect(0, 0, W + 1, H + 1);
+    // The water has a canvas of its own, laid over the scene at about half its sharpness: it is all soft light,
+    // and what lies under it should look a little soft too. The browser stretches it to the screen, so nothing is
+    // scaled by hand. Its still part, the deep colour and the light from above, is painted once.
+    ws = Math.min(DPR, clamp(DPR * 0.5, 0.75, 1));
+    WL.width = Math.ceil(W * ws); WL.height = Math.ceil(H * ws); wctx = WL.getContext("2d");
+    SEA.width = WL.width; SEA.height = WL.height; g = SEA.getContext("2d", { alpha: false }); g.setTransform(ws, 0, 0, ws, 0, 0);
+    gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#14687e"); gr.addColorStop(0.45, "#0b4358"); gr.addColorStop(1, "#062532");
+    g.fillStyle = gr; g.fillRect(0, 0, W + 2, H + 2);
+    g.globalCompositeOperation = "lighter";
+    gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "rgba(170,240,250,.26)"); gr.addColorStop(0.4, "rgba(96,206,232,.1)"); gr.addColorStop(1, "rgba(60,176,222,.05)");
+    g.fillStyle = gr; g.fillRect(0, 0, W + 2, H + 2);
+    // The two nets of light, each already at its size and turned a little so they never line up. Turned by an
+    // angle whose tangent is a ratio of whole numbers, a net still repeats exactly on a square tile, so each
+    // frame only has to slide it.
+    const tile = function (P, n, m) {
+      const hy = Math.hypot(n, m), T = Math.max(8, Math.round(P * hy)), c = document.createElement("canvas"), k = T / hy / CAU_N;
+      c.width = c.height = T; const q = c.getContext("2d");
+      q.rotate(Math.atan2(m, n)); q.scale(k, k); q.fillStyle = q.createPattern(CAU, "repeat"); q.fillRect((-T * 2) / k, (-T * 2) / k, (T * 4) / k, (T * 4) / k);
+      return c;
+    };
+    const t1 = tile(CAU_N * 1.2 * ws, 3, 1), t2 = tile(CAU_N * 1.75 * ws, 2, -1);
+    cauT1 = t1.width; cauT2 = t2.width; cau1 = wctx.createPattern(t1, "repeat"); cau2 = wctx.createPattern(t2, "repeat");
+    // Sleeping hearts never turn or change size, so each is a plain copy, pixel for pixel, of a picture made at
+    // exactly its size: four sizes, in the two colours of water.
+    const sc = document.createElement("canvas"), cells = [];
+    let x = 0, hm = 0;
+    for (let b = 0; b < SB; b++) { const k = flockK * 0.92 * (0.84 + (b + 0.5) * 0.085) * DPR, cw = Math.ceil(96 * k) + 2, ch = Math.ceil(90 * k) + 2; cells.push({ k: k, x: x, w: cw, h: ch, oy: ch - 1 - 3 * k }); x += cw; hm = Math.max(hm, ch); }
+    sc.width = x; sc.height = hm * 2; g = sc.getContext("2d");
+    for (let r = 0; r < 2; r++) for (let b = 0; b < SB; b++) {
+      const c = cells[b], need = c.k * 172;
+      g.save(); g.beginPath(); g.rect(c.x, r * hm, c.w, c.h); g.clip(); g.translate(c.x + c.w / 2, r * hm + c.oy); g.scale(c.k, c.k); g.globalAlpha = PAL[6 + r].a;
+      drawButterfly(g, { palL: PAL[6 + r], palR: PAL[6 + r], open: 0, flap: 1, detail: need <= 36 ? 0 : need <= 76 ? 1 : 2, vein: 1, pearl: 1, lw: Math.max(1.5, 0.85 / c.k), letters: 0, fill: 0 });
+      g.restore();
+    }
+    SLEEP = { c: sc, cells: cells, h: hm };
+    // the warm light that goes with the butterfly, at its size; and the home's two nets of light at theirs
+    const S = Math.max(8, Math.round(U * 0.84 * DPR)); WARMC = document.createElement("canvas"); WARMC.width = WARMC.height = S; WARMC.getContext("2d").drawImage(HAZE_WARM, 0, 0, S, S);
+    hcau = [0.55, 0.8].map(function (f) {
+      const T = Math.max(8, Math.round(CAU_N * f * homeSize() * DPR)), c = document.createElement("canvas"); c.width = c.height = T; c.getContext("2d").drawImage(CAU, 0, 0, T, T);
+      return { T: T, p: ctx.createPattern(c, "repeat") };
+    });
+    halfSprites(); MOONC = null; HEROC = null;
+  }
+  function halfSprites() { // the two halves, each a picture of itself with its letter (made again once the lettering has loaded)
+    HALFC = [-1, 1].map(function (sd) {
+      const k = sc0 * DPR, c = document.createElement("canvas"), ox = (sd < 0 ? 48 : 4) * k + 2, oy = 87 * k + 2;
+      c.width = Math.ceil(52 * k) + 4; c.height = Math.ceil(90 * k) + 4;
+      const g = c.getContext("2d"); g.translate(ox, oy); g.scale(k, k);
+      g.save(); if (sd > 0) g.scale(-1, 1); drawWing(g, sd < 0 ? PAL[0] : PAL[3], 2, 0, 0, 1.5); g.restore();
+      g.font = "25px " + FONT; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillStyle = sd < 0 ? "rgba(112,62,6,.62)" : "rgba(255,236,196,.8)"; g.fillText(sd < 0 ? "M" : "S", sd * 21, -38);
+      return { c: c, ox: ox, oy: oy };
+    });
+  }
   // ---------- pointer
   function at(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   on(cv, "pointerdown", function (e) {
@@ -605,7 +675,7 @@ export function startHeartsV7(root) {
       const dx = fhx[i] * W - lift.x, dy = fhy[i] * H - lift.y;
       if (q >= 1 || dx * dx + dy * dy < rr * rr) hatch(i, dx, dy);
     }
-    if (R() < dt * 40) { const a = rnd(0, TAU); spawn(lift.x + Math.cos(a) * liftR, lift.y + Math.sin(a) * liftR, Math.cos(a) * U * 0.1, Math.sin(a) * U * 0.1 - U * 0.05, rnd(0.5, 1), rnd(3, 6), R() < 0.7 ? 3 : 2, 2, U * 0.2); }
+    if (R() < dt * 40) { const a = rnd(0, TAU); spawn(lift.x + Math.cos(a) * liftR, lift.y + Math.sin(a) * liftR, -Math.cos(a) * U * 0.14, -Math.sin(a) * U * 0.14 - U * 0.05, rnd(0.5, 1), rnd(3, 6), R() < 0.7 ? 3 : 2, 2, U * 0.2); }
     if (q >= 1) { wet = false; lastGrab = t; enter("apart"); }
   }
 
@@ -922,15 +992,15 @@ export function startHeartsV7(root) {
         if (beatT >= 0) { const b = (beatT - fr0[i] / 260) % T_BEAT; if (b > 0 && b < 0.32) s = Math.min(s, 1 - 0.66 * Math.sin((Math.PI * b) / 0.32)); }
         else if (G > 0.5) s = lerp(s, Math.min(s, 0.45 + 0.55 * sG), smooth(0.5, 1, G));
       }
-      ffr[i] = clamp(Math.round((Math.acos(clamp(s, -1, 1)) / FLMAX) * (FRAMES - 1)), 0, FRAMES - 1);
+      ffl[i] = s < FLMIN ? FLMIN : s > 1 ? 1 : s;
     }
   }
 
   // ---------- drawing
-  function stamp(frame, row, k, x, y, hd) {
+  function stamp(frame, row, k, x, y, hd, sx) { // sx narrows it: the wings lifting
     const need = k * 172 * DPR, m = need <= 36 ? MIPS[0] : need <= 76 ? MIPS[1] : MIPS[2], q = (k * DPR) / m.k;
     const c = Math.cos(hd) * q, s = Math.sin(hd) * q;
-    ctx.setTransform(c, s, -s, c, x * DPR, y * DPR);
+    ctx.setTransform(c * sx, s * sx, -s, c, x * DPR, y * DPR);
     ctx.drawImage(m.c, frame * m.cw, row * m.ch, m.cw, m.ch, CELL.x0 * m.k, CELL.y0 * m.k, m.cw, m.ch);
   }
   function sleepA(i) { // a sleeping heart: faint, brighter near the butterfly's light
@@ -941,54 +1011,75 @@ export function startHeartsV7(root) {
   function drawFlock() {
     const landOn = state === "land" || state === "home", q = S();
     const shrink = state === "heart" || state === "voyage" || state === "land" ? formation().shrink : 1;
-    for (let i = 0; i < N; i++) {
-      const st = fst[i];
-      if (st === 0) { ctx.globalAlpha = sleepA(i); stamp(0, fwc[i], flockK * fsz[i] * 0.92, fx[i], fy[i], 0); }
-      else if (st === 1) { // waking: the water in it warms to its own colour as it opens
-        const w = clamp((t - fwk[i]) / WAKE, 0, 1), fr = Math.round(easeIO(w) * (FRAMES - 1)), k = flockK * fsz[i] * lerp(0.92, 1, w), a = lerp(0.45, 1, w);
-        if (fcol[i] !== fwc[i] && w < 0.98) { ctx.globalAlpha = a * (1 - w); stamp(fr, fwc[i], k, fx[i], fy[i], 0); ctx.globalAlpha = a * Math.min(1, w * 1.6); } else ctx.globalAlpha = a;
-        stamp(fr, fcol[i], k, fx[i], fy[i], 0);
-      } else if (st === BORN) { // out of the water, the colour of water
-        const g = clamp((t - fwk[i]) / 0.4, 0, 1);
-        ctx.globalAlpha = g; stamp(FRAMES + ffr[i], fwc[i], flockK * fsz[i] * lerp(0.35, 1, easeOut(g)), fx[i], fy[i], fhd[i]);
-      } else if (st === FOLD) {
-        const w = clamp((t - fwk[i]) / FOLD_T, 0, 1);
-        ctx.globalAlpha = lerp(1, sleepA(i), w); stamp(Math.round((1 - easeIO(w)) * (FRAMES - 1)), fwc[i], flockK * fsz[i] * lerp(1, 0.92, w), fx[i], fy[i], fhd[i]);
+    let busy = false;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < N; i++) { // the sleeping ones: plain copies
+      if (fst[i] !== 0) { busy = true; continue; }
+      const c = SLEEP.cells[fsb[i]];
+      ctx.globalAlpha = sleepA(i); ctx.drawImage(SLEEP.c, c.x, (fwc[i] - 6) * SLEEP.h, c.w, c.h, Math.round(fx[i] * DPR - c.w / 2), Math.round(fy[i] * DPR - c.oy), c.w, c.h);
+    }
+    if (busy) {
+      for (let i = 0; i < N; i++) {
+        const st = fst[i];
+        if (st === 1) { // waking: the water in it warms to its own colour as it opens
+          const w = clamp((t - fwk[i]) / WAKE, 0, 1), fr = Math.round(easeIO(w) * (FRAMES - 1)), k = flockK * fsz[i] * lerp(0.92, 1, w), a = lerp(0.45, 1, w);
+          if (fcol[i] !== fwc[i] && w < 0.98) { ctx.globalAlpha = a * (1 - w); stamp(fr, fwc[i], k, fx[i], fy[i], 0, 1); ctx.globalAlpha = a * Math.min(1, w * 1.6); } else ctx.globalAlpha = a;
+          stamp(fr, fcol[i], k, fx[i], fy[i], 0, 1);
+        } else if (st === BORN) { // out of the water, the colour of water
+          const g = clamp((t - fwk[i]) / 0.4, 0, 1);
+          ctx.globalAlpha = g; stamp(FRAMES - 1, fwc[i], flockK * fsz[i] * lerp(0.35, 1, easeOut(g)), fx[i], fy[i], fhd[i], ffl[i]);
+        } else if (st === FOLD) {
+          const w = clamp((t - fwk[i]) / FOLD_T, 0, 1);
+          ctx.globalAlpha = lerp(1, sleepA(i), w); stamp(Math.round((1 - easeIO(w)) * (FRAMES - 1)), fwc[i], flockK * fsz[i] * lerp(1, 0.92, w), fx[i], fy[i], fhd[i], lerp(ffl[i], 1, Math.min(1, w * 4)));
+        }
+      }
+      let la = 1; ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = !coarse;
+      for (let i = 0; i < N; i++) if (fst[i] === 2) {
+        const sh = i < Nf ? lerp(1, shrink, fpr[i]) : 1;
+        let k = flockK * fsz[i], a = 1;
+        if (landOn) { // on the moon the far ones are small and soft
+          const b = state === "home" ? 1 : smooth(0, 2.4, q - frl[i]);
+          k *= lerp(sh, fds[i], b); if (fpk[i] === 0) a = lerp(1, 0.42 + 0.5 * fds[i], b);
+        } else k *= sh;
+        if (a !== la) { ctx.globalAlpha = a; la = a; }
+        stamp(FRAMES - 1, fcol[i], k, fx[i], fy[i], fhd[i], ffl[i]);
       }
     }
-    ctx.globalAlpha = 1;
-    for (let i = 0; i < N; i++) if (fst[i] === 2) {
-      const sh = i < Nf ? lerp(1, shrink, fpr[i]) : 1;
-      let k = flockK * fsz[i], a = 1;
-      if (landOn) { // on the moon the far ones are small and soft
-        const b = state === "home" ? 1 : smooth(0, 2.4, q - frl[i]);
-        k *= lerp(sh, fds[i], b); if (fpk[i] === 0) a = lerp(1, 0.42 + 0.5 * fds[i], b);
-      } else k *= sh;
-      ctx.globalAlpha = a; stamp(FRAMES + ffr[i], fcol[i], k, fx[i], fy[i], fhd[i]);
-    }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  function drawHalf(hf) {
-    const c = halfCentre(hf);
-    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.5;
-    ctx.drawImage(hf.sd < 0 ? HAZE_GOLD : HAZE_ROSE, c[0] - sc0 * 95, c[1] + hf.lift - sc0 * 95, sc0 * 190, sc0 * 190);
-    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
-    ctx.save(); ctx.translate(hf.x, hf.y + hf.lift); ctx.rotate(hf.rot); ctx.scale(sc0, sc0);
-    ctx.save(); ctx.scale(hf.flap, 1); if (hf.sd > 0) ctx.scale(-1, 1);
-    drawWing(ctx, hf.sd < 0 ? PAL[0] : PAL[3], 2, 0, 0, 1.5);
-    ctx.restore();
-    ctx.scale(hf.flap, 1); ctx.font = "25px " + FONT; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = hf.sd < 0 ? "rgba(112,62,6,.62)" : "rgba(255,236,196,.8)"; ctx.fillText(hf.sd < 0 ? "M" : "S", hf.sd * 21, -38);
-    ctx.restore();
+  function drawHalf(g, hf) {
+    const c = halfCentre(hf), im = HALFC[hf.i];
+    g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.56;
+    g.drawImage(hf.sd < 0 ? HAZE_GOLD : HAZE_ROSE, c[0] - sc0 * 74, c[1] + hf.lift - sc0 * 74, sc0 * 148, sc0 * 148);
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+    g.save(); g.translate(hf.x, hf.y + hf.lift); g.rotate(hf.rot); g.scale(hf.flap / DPR, 1 / DPR); g.drawImage(im.c, -im.ox, -im.oy); g.restore();
+  }
+  function heroSprite() { // its wings and its body apart, so the wings can narrow without the body
+    const hk = flockK * 4.6 * DPR, lw = Math.max(1.5, 0.9 / (flockK * 4.6));
+    const mk = function (body) {
+      const c = document.createElement("canvas"); c.width = Math.ceil(CELL.w * hk); c.height = Math.ceil(CELL.h * hk);
+      const g = c.getContext("2d"); g.translate(-CELL.x0 * hk, -CELL.y0 * hk); g.scale(hk, hk);
+      if (body) drawBody(g, 1, lw, false);
+      else drawButterfly(g, { palL: PAL[0], palR: PAL[3], open: 1, flap: 1, detail: 2, vein: 1, pearl: 1, lw: lw, letters: 0, fill: 0, nobody: true });
+      return c;
+    };
+    HEROC = { w: mk(false), b: mk(true), k: hk };
   }
   function drawHero() {
     const h = hero, cy = h.y + h.lift + HCY * h.sc * (1 - h.open);
     ctx.globalCompositeOperation = "lighter";
-    const gr = h.sc * lerp(120, 170, h.open) * (1 + h.beat * 3);
-    ctx.globalAlpha = 0.5 * h.glow; ctx.drawImage(HAZE_GOLD, h.x - gr * 1.05, cy - gr, gr * 2, gr * 2);
-    ctx.globalAlpha = 0.42 * h.glow; ctx.drawImage(HAZE_ROSE, h.x - gr * 0.95, cy - gr, gr * 2, gr * 2);
+    const gr = h.sc * lerp(104, 150, h.open) * (1 + h.beat * 3);
+    ctx.globalAlpha = 0.5 * h.glow; ctx.drawImage(HAZE_DUO, h.x - gr * 1.05, cy - gr, gr * 2.1, gr * 2);
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    if (h.open >= 1 && h.vein >= 1 && h.pearl >= 1 && h.letters < 0.01 && h.fill < 0.01 && !h.beat && h.sc <= flockK * 4.6 * 1.15) {
+      if (!HEROC) heroSprite();
+      const q = (h.sc * DPR) / HEROC.k, c = Math.cos(h.hd) * q, s = Math.sin(h.hd) * q, X = h.x * DPR, Y = (h.y + h.lift) * DPR, ox = CELL.x0 * HEROC.k, oy = CELL.y0 * HEROC.k;
+      ctx.setTransform(c * h.flap, s * h.flap, -s, c, X, Y); ctx.drawImage(HEROC.w, ox, oy);
+      ctx.setTransform(c, s, -s, c, X, Y); ctx.drawImage(HEROC.b, ox, oy);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      return;
+    }
     ctx.save(); ctx.translate(h.x, h.y + h.lift); ctx.rotate(h.hd); ctx.scale(h.sc, h.sc);
     if (h.beat) { const k = 1 + h.beat; ctx.translate(0, HCY); ctx.scale(k, k); ctx.translate(0, -HCY); }
     drawButterfly(ctx, { palL: PAL[0], palR: PAL[3], open: h.open, flap: h.flap, detail: 2, vein: h.vein, pearl: h.pearl, lw: Math.max(1.5, 0.9 / h.sc), letters: h.letters, fill: h.fill });
@@ -1055,90 +1146,103 @@ export function startHeartsV7(root) {
     }
     ctx.globalAlpha = 1;
   }
+  function moonGlow(g, M) { // all round it while it is small in the sky, and only along its edge once it is the ground
+    const e = M.e, r = M.r;
+    g.globalCompositeOperation = "lighter";
+    if (e < 0.8) { const gr = r * lerp(3.6, 1.7, smooth(0, 0.6, e)); g.globalAlpha = 0.55 * (1 - smooth(0.45, 0.8, e)); g.drawImage(HAZE_MOON, M.x - gr, M.y - gr, gr * 2, gr * 2); }
+    if (e > 0.45) { g.globalAlpha = 0.55 * smooth(0.45, 0.8, e); g.drawImage(HAZE_MOON, M.x - r * 1.1, M.top - r * 0.22, r * 2.2, r * 0.56); }
+    g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  }
   function drawMoon() {
-    const M = HF.M, e = M.e, r = M.r;
-    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lerp(0.55, 0.34, e);
-    const gr = r * lerp(3.6, 1.45, e); ctx.drawImage(HAZE_MOON, M.x - gr, M.y - gr, gr * 2, gr * 2);
-    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
-    const g = ctx.createRadialGradient(M.x - r * 0.2, M.y - r * 0.7, r * 0.04, M.x - r * 0.05, M.y - r * 0.3, r * 1.32); // lit from above
-    g.addColorStop(0, "#fffaf0"); g.addColorStop(0.28, "#f3e8d4"); g.addColorStop(0.6, "#bcaaa9"); g.addColorStop(1, "#4d3c52");
-    ctx.save(); ctx.beginPath(); ctx.arc(M.x, M.y, r, 0, TAU); ctx.fillStyle = g; ctx.fill(); ctx.clip();
+    const M = HF.M;
+    if (voy < 1) { moonGlow(ctx, M); moonBody(ctx, M); return; }
+    if (!MOONC) { // it will not move again: one picture of it
+      const y0 = Math.max(0, Math.round(Math.floor(M.top - M.r * 0.24) * DPR));
+      MOONC = document.createElement("canvas"); MOONC.width = cv.width; MOONC.height = Math.max(1, cv.height - y0); MOONC.y0 = y0;
+      const g = MOONC.getContext("2d"); g.setTransform(DPR, 0, 0, DPR, 0, -y0); moonGlow(g, M); moonBody(g, M);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(MOONC, 0, MOONC.y0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  function moonBody(g, M) {
+    const e = M.e, r = M.r;
+    const gr = g.createRadialGradient(M.x - r * 0.2, M.y - r * 0.7, r * 0.04, M.x - r * 0.05, M.y - r * 0.3, r * 1.32); // lit from above
+    gr.addColorStop(0, "#fffaf0"); gr.addColorStop(0.28, "#f3e8d4"); gr.addColorStop(0.6, "#bcaaa9"); gr.addColorStop(1, "#4d3c52");
+    g.save(); g.beginPath(); g.arc(M.x, M.y, r, 0, TAU); g.fillStyle = gr; g.fill(); g.clip();
     for (let k = 0; k < CRATERS.length; k++) {
       const c = CRATERS[k], rx = c[2] * r; if (rx < 0.9) continue;
       const X = M.x + c[0] * r, Y = M.y - Math.sqrt(1 - c[0] * c[0]) * r + c[1] * r;
       if (Y - rx > H || X + rx < 0 || X - rx > W) continue;
       const ry = rx * lerp(0.86, 0.42, e), rot = Math.asin(c[0]) * e;
-      ctx.fillStyle = "rgba(74,56,84,.17)"; ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, rot, 0, TAU); ctx.fill();
+      g.fillStyle = "rgba(74,56,84,.17)"; g.beginPath(); g.ellipse(X, Y, rx, ry, rot, 0, TAU); g.fill();
       if (rx > 2.5) { // the near lip catches the light, the far one keeps its shadow
-        ctx.lineWidth = Math.max(0.7, rx * 0.06);
-        ctx.strokeStyle = "rgba(52,36,62,.2)"; ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, rot, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-        ctx.strokeStyle = "rgba(255,251,240,.26)"; ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, rot, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+        g.lineWidth = Math.max(0.7, rx * 0.06);
+        g.strokeStyle = "rgba(52,36,62,.2)"; g.beginPath(); g.ellipse(X, Y, rx, ry, rot, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+        g.strokeStyle = "rgba(255,251,240,.26)"; g.beginPath(); g.ellipse(X, Y, rx, ry, rot, Math.PI * 0.1, Math.PI * 0.9); g.stroke();
       }
     }
     if (e > 0.25) { // further from the light it falls away into the night
-      const y0 = M.top + (H - M.top) * 0.16, sg = ctx.createLinearGradient(0, y0, 0, H);
+      const y0 = M.top + (H - M.top) * 0.16, sg = g.createLinearGradient(0, y0, 0, H);
       sg.addColorStop(0, "rgba(14,7,14,0)"); sg.addColorStop(1, "rgba(14,7,14," + (0.88 * smooth(0.25, 1, e)).toFixed(3) + ")");
-      ctx.fillStyle = sg; ctx.fillRect(0, y0, W, H - y0);
+      g.fillStyle = sg; g.fillRect(0, y0, W, H - y0);
     }
-    ctx.restore();
-    ctx.strokeStyle = "rgba(255,252,244,.55)"; ctx.lineWidth = clamp(r * 0.03, 0.8, 1.6); ctx.beginPath(); ctx.arc(M.x, M.y, r - 0.5, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+    g.restore();
+    g.strokeStyle = "rgba(255,252,244,.55)"; g.lineWidth = clamp(r * 0.03, 0.8, 1.6); g.beginPath(); g.arc(M.x, M.y, r - 0.5, Math.PI * 1.12, Math.PI * 1.88); g.stroke();
   }
-  // the water still covering the scene: everything but a growing opening, whose edge wavers like any water's
+  // where the water has let go: an opening whose edge wavers like any water's
   function edgeR(a) { return liftR * (1 + 0.035 * Math.sin(a * 5 + t * 1.7) + 0.022 * Math.sin(a * 9 - t * 2.6)) + 5 * Math.min(1, liftR / 40) * Math.sin(a * 14 + t * 3.1); }
-  function waterPaths() {
-    const P = new Path2D(); let E = null;
-    P.rect(-4, -4, W + 8, H + 8);
-    if (liftR > 0) {
-      E = new Path2D();
-      for (let k = 0; k < 96; k++) {
-        const a = (k / 96) * TAU, r = edgeR(a), x = lift.x + Math.cos(a) * r, y = lift.y + Math.sin(a) * r;
-        if (k) { P.lineTo(x, y); E.lineTo(x, y); } else { P.moveTo(x, y); E.moveTo(x, y); }
-      }
-      P.closePath(); E.closePath();
+  function edgePath() {
+    const E = new Path2D();
+    for (let k = 0; k < 96; k++) {
+      const a = (k / 96) * TAU, r = edgeR(a), x = lift.x + Math.cos(a) * r, y = lift.y + Math.sin(a) * r;
+      if (k) E.lineTo(x, y); else E.moveTo(x, y);
     }
-    return [P, E];
+    E.closePath(); return E;
   }
-  function drawWater(P, E) { // Salsabil: a pure, clear spring. Mostly light, and a faint cool body so it reads as water
-    ctx.save(); ctx.clip(P, "evenodd");
-    ctx.fillStyle = "rgba(4,46,64,.14)"; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = seaLight; ctx.fillRect(0, 0, W, H);
-    if (!cauPat) cauPat = ctx.createPattern(CAU, "repeat");
-    for (let k = 0; k < 2; k++) { // two nets of light drifting across each other, turned so they never line up
-      const sc = k ? 1.75 : 1.2, D = W + H;
-      ctx.save(); ctx.globalAlpha = k ? 0.2 : 0.28; ctx.translate(W / 2, H / 2); ctx.rotate(k ? -0.52 : 0.23); ctx.scale(sc, sc);
-      ctx.translate(mod(k ? -t * 9 : t * 13, CAU_N), mod(k ? t * 8 : t * 5, CAU_N)); ctx.fillStyle = cauPat; ctx.fillRect(-D, -D, D * 2, D * 2); ctx.restore();
+  function drawWater(E) { // Salsabil: a pure, clear spring. Mostly light, and a faint cool body so it reads as water
+    const g = wctx, w = WL.width, h = WL.height;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    g.drawImage(SEA, 0, 0);
+    g.setTransform(ws, 0, 0, ws, 0, 0);
+    drawHalf(g, halves[0]); drawHalf(g, halves[1]); // what lies in it, under its light
+    g.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 2; k++) { // two nets of light sliding across each other
+      const T = k ? cauT2 : cauT1, ox = mod((k ? -15.75 : 15.6) * t * ws, T), oy = mod((k ? 14 : 6) * t * ws, T);
+      g.setTransform(1, 0, 0, 1, ox, oy); g.globalAlpha = k ? 0.2 : 0.28; g.fillStyle = k ? cau2 : cau1; g.fillRect(-ox, -oy, w, h);
     }
+    g.setTransform(ws, 0, 0, ws, 0, 0); g.globalAlpha = 1;
     for (let k = 0; k < 5; k++) { // soft shafts of light from above
       const x0 = mod(k * 0.23 + t * 0.01 * (k % 2 ? 1 : -1), 1) * W * 1.3 - W * 0.15, bw = 30 + ((k * 37) % 60), fl = 0.6 + 0.4 * Math.sin(t * 0.7 + k * 1.9);
-      const lg = ctx.createLinearGradient(0, 0, 0, H * 0.85); lg.addColorStop(0, "rgba(235,250,255," + (0.15 * fl).toFixed(3) + ")"); lg.addColorStop(1, "rgba(235,250,255,0)");
-      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(x0, -10); ctx.lineTo(x0 + bw, -10); ctx.lineTo(x0 + bw - 110, H); ctx.lineTo(x0 - 110, H); ctx.closePath(); ctx.fill();
+      const lg = g.createLinearGradient(0, 0, 0, H * 0.85); lg.addColorStop(0, "rgba(235,250,255," + (0.15 * fl).toFixed(3) + ")"); lg.addColorStop(1, "rgba(235,250,255,0)");
+      g.fillStyle = lg; g.beginPath(); g.moveTo(x0, -10); g.lineTo(x0 + bw, -10); g.lineTo(x0 + bw - 110, H); g.lineTo(x0 - 110, H); g.closePath(); g.fill();
     }
-    ctx.fillStyle = "#ebf8ff";
     for (const m of motes) { // tiny motes of light hanging in it, flashing as they turn
       const x = mod(m.x + t * m.dr, 1) * W + Math.sin(t * 0.6 + m.ph) * 10, y = m.y * H + Math.sin(t * 0.45 + m.ph * 2) * 6;
-      const turn = Math.cos(t * m.sp + m.ph), a = 0.2 + 0.8 * Math.pow(Math.abs(turn), 6);
-      ctx.globalAlpha = 0.45 * a; ctx.beginPath(); ctx.ellipse(x, y, m.s * 0.5 * (0.3 + 0.7 * Math.abs(turn)), m.s * 0.5, m.ph, 0, TAU); ctx.fill();
-      if (a > 0.75) { ctx.globalAlpha = 0.3 * a; ctx.drawImage(DOTS[2], x - m.s * 2.5, y - m.s * 2.5, m.s * 5, m.s * 5); }
+      const a = 0.2 + 0.8 * Math.pow(Math.abs(Math.cos(t * m.sp + m.ph)), 6), r = m.s * (0.9 + 1.7 * a);
+      g.globalAlpha = 0.1 + 0.5 * a; g.drawImage(DOTS[2], x - r, y - r, r * 2, r * 2);
     }
-    ctx.globalAlpha = 1; ctx.strokeStyle = "rgba(235,250,255,.5)"; ctx.lineWidth = 0.8;
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.strokeStyle = "rgba(235,250,255,.55)"; g.lineWidth = 1;
     for (const b of bubs) { // bubbles, and now and then one shaped like a heart
       const x = b.x * W + Math.sin(t * 1.3 + b.ph) * 6, y = (1 - mod(t * b.v + b.o, 1)) * (H + 20) - 10;
-      if (b.ph < 1.9) { const k = (b.r * 3.4) / 88; ctx.save(); ctx.translate(x, y + 41 * k); ctx.scale(k, k); ctx.lineWidth = 0.8 / k; ctx.stroke(HEART); ctx.restore(); continue; }
-      ctx.beginPath(); ctx.arc(x, y, b.r, 0, TAU); ctx.stroke();
+      if (b.ph < 1.9) { const k = (b.r * 3.4) / 88; g.save(); g.translate(x, y + 41 * k); g.scale(k, k); g.lineWidth = 1 / k; g.stroke(HEART); g.restore(); continue; }
+      g.beginPath(); g.arc(x, y, b.r, 0, TAU); g.stroke();
     }
-    ctx.restore();
-    if (E) { // where it is letting go: a soft glow, a crisp bright edge, and glints where the light catches
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "rgba(150,228,250,.3)"; ctx.lineWidth = 8; ctx.stroke(E);
-      ctx.strokeStyle = "rgba(250,254,255,.95)"; ctx.lineWidth = 1.5; ctx.stroke(E);
-      ctx.globalCompositeOperation = "lighter";
-      for (let k = 0; k < 16; k++) {
-        const a = k * 0.3927 + t * 0.07 * ((k % 3) - 1), g = Math.pow(Math.max(0, Math.sin(a * 7 + t * 2.6 + k)), 10);
-        if (g > 0.05) { const r = edgeR(a); ctx.globalAlpha = 0.9 * g; ctx.drawImage(DOTS[2], lift.x + Math.cos(a) * r - 8, lift.y + Math.sin(a) * r - 8, 16, 16); }
-      }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    g.globalCompositeOperation = "lighter"; // ripples on its surface
+    for (let k = 0; k < rings.length; k++) {
+      const o = rings[k], q = (t - o.t0) / o.dur; if (q >= 1) continue;
+      g.strokeStyle = "rgba(" + o.rgb + "," + (0.5 * Math.pow(1 - q, 1.6)).toFixed(3) + ")"; g.lineWidth = o.lw; g.beginPath(); g.arc(o.x, o.y, lerp(o.r0, o.r1, easeOut(q)), 0, TAU); g.stroke();
     }
+    g.globalCompositeOperation = "source-over";
+    if (!E) return;
+    g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; g.fill(E); g.globalCompositeOperation = "source-over"; // the hole where it has taken wing
+    g.lineJoin = "round"; // and round the hole a soft glow, a crisp bright edge, and glints where the light catches
+    g.strokeStyle = "rgba(150,228,250,.3)"; g.lineWidth = 8; g.stroke(E);
+    g.strokeStyle = "rgba(250,254,255,.95)"; g.lineWidth = 1.5; g.stroke(E);
+    g.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 16; k++) {
+      const a = k * 0.3927 + t * 0.07 * ((k % 3) - 1), gl = Math.pow(Math.max(0, Math.sin(a * 7 + t * 2.6 + k)), 10);
+      if (gl > 0.05) { const r = edgeR(a); g.globalAlpha = 0.9 * gl; g.drawImage(DOTS[2], lift.x + Math.cos(a) * r - 8, lift.y + Math.sin(a) * r - 8, 16, 16); }
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
   }
   function drawHome() {
     if (homeVis <= 0.01) return;
@@ -1164,11 +1268,13 @@ export function startHeartsV7(root) {
       ctx.globalCompositeOperation = "lighter";
       let g = ctx.createLinearGradient(0, -152, 0, 0); g.addColorStop(0, "rgba(176,240,251,.3)"); g.addColorStop(0.5, "rgba(104,208,234,.2)"); g.addColorStop(1, "rgba(64,180,224,.34)");
       ctx.fillStyle = g; ctx.fillRect(-84, -160, 168, 168);
-      if (!cauPat) cauPat = ctx.createPattern(CAU, "repeat");
+      ctx.save(); // the two nets of light, slid across in whole pixels
       for (let k = 0; k < 2; k++) {
-        const sc = k ? 0.8 : 0.55, ox = mod(k ? -t * 6 : t * 9, CAU_N), oy = mod(k ? t * 6 : t * 4, CAU_N);
-        ctx.save(); ctx.globalAlpha = k ? 0.4 : 0.55; ctx.scale(sc, sc); ctx.translate(ox, oy); ctx.fillStyle = cauPat; ctx.fillRect(-84 / sc - ox, -160 / sc - oy, 168 / sc, 168 / sc); ctx.restore();
+        const o = hcau[k], v = hs * DPR * (k ? 0.8 : 0.55), ox = Math.round(mod((k ? -6 : 9) * t * v, o.T)), oy = Math.round(mod((k ? 6 : 4) * t * v, o.T));
+        ctx.setTransform(1, 0, 0, 1, ox, oy); ctx.globalAlpha = k ? 0.4 : 0.55; ctx.fillStyle = o.p;
+        ctx.fillRect((HF.x - 92 * hs) * DPR - ox, (HF.y - 168 * hs) * DPR - oy, 184 * hs * DPR, 180 * hs * DPR);
       }
+      ctx.restore();
       g = ctx.createLinearGradient(-60, 0, -34, 0); g.addColorStop(0, "rgba(255,255,255,.28)"); g.addColorStop(1, "rgba(255,255,255,0)"); // a sheen, as on anything wet
       ctx.fillStyle = g; ctx.fillRect(-60, -73, 26, 70);
       ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(-57, -84); ctx.lineTo(-10, -130); ctx.stroke();
@@ -1201,24 +1307,26 @@ export function startHeartsV7(root) {
     ctx.restore();
   }
   function draw(dt) {
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, W, H);
     HF = homeFrame();
-    if (!wet || liftR > 0) { drawStars(); drawMoon(); }
-    if (wet) { // the bed of the spring and what lies on it, then the water's light over them
-      const P = waterPaths();
-      ctx.save(); ctx.clip(P[0], "evenodd"); ctx.fillStyle = seaGrad; ctx.fillRect(0, 0, W, H); ctx.restore();
-      drawHalf(halves[0]); drawHalf(halves[1]);
-      drawWater(P[0], P[1]);
-    }
+    if (wlOn !== wet) { wlOn = wet; WL.style.display = wet ? "block" : "none"; }
+    const E = wet && liftR > 0 ? edgePath() : null;
+    if (wet) { drawWater(E); if (!E) return; } // whole, the water hides everything else
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(BG, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); // the night
+    drawStars(); drawMoon();
+    if (wet) { drawHalf(ctx, halves[0]); drawHalf(ctx, halves[1]); } // as they are in air, for the opening to show
     // a little warm light wherever the butterfly is
-    if (hero.born > 0) { const r = U * 0.75; ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.16 * hero.born; ctx.drawImage(HAZE_WARM, hero.x - r, hero.y - r, r * 2, r * 2); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; }
+    if (hero.born > 0) {
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.24 * hero.born; ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(WARMC, Math.round(hero.x * DPR - WARMC.width / 2), Math.round(hero.y * DPR - WARMC.width / 2));
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+    }
     if (formed) {
       halo = clamp(halo + dt * (state === "land" || state === "home" ? -0.45 : 0.5), 0, 1);
       if (halo > 0.005) {
-        const F = formation(), r = F.sc * lerp(74, 104, F.e) * (1 + (beatT >= 0 ? 0.06 * pulse(beatT / T_BEAT) : 0)), cy = F.y + HCY * F.sc * (1 - F.e);
+        const F = formation(), r = F.sc * lerp(64, 90, F.e) * (1 + (beatT >= 0 ? 0.06 * pulse(beatT / T_BEAT) : 0)), cy = F.y + HCY * F.sc * (1 - F.e);
         ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.3 * halo;
-        ctx.drawImage(HAZE_GOLD, F.x - r * 1.25, cy - r, r * 2, r * 2); ctx.drawImage(HAZE_ROSE, F.x - r * 0.75, cy - r, r * 2, r * 2);
+        ctx.drawImage(HAZE_PAIR, F.x - r * 1.25, cy - r, r * 2.5, r * 2);
         ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
       }
     }
@@ -1233,11 +1341,10 @@ export function startHeartsV7(root) {
     }
     ctx.globalCompositeOperation = "source-over";
     drawTrail();
-    if (!wet) { if (state === "apart" || (state === "join" && !joined)) { drawHalf(halves[0]); drawHalf(halves[1]); } else drawHero(); }
+    if (!wet) { if (state === "apart" || (state === "join" && !joined)) { drawHalf(ctx, halves[0]); drawHalf(ctx, halves[1]); } else drawHero(); }
     drawParticles();
     drawHints();
   }
-
   // ---------- the loop
   function tick(dt) {
     // the pointer's speed, smoothed; staying still is its own gesture
@@ -1274,10 +1381,28 @@ export function startHeartsV7(root) {
     if (!W) { resize(); if (!W) return; reset(); }
     tick(dt);
     draw(dt);
-    // if the device struggles, draw fewer pixels rather than drop frames
-    if (raw > 0.024 && raw < 0.1) slow++; if (++frames >= 90) { if (slow > 40 && dprCap > 1) { dprCap = Math.max(1, dprCap - 0.5); resize(); } slow = 0; frames = 0; }
+    pace(raw, now);
   }
-  if (document.fonts && document.fonts.load) document.fonts.load("30px " + FONT).catch(function () {});
+  // If the device cannot keep up, draw fewer pixels rather than drop frames. If two steps down change nothing, it was
+  // never the pixels (a display held to thirty frames a second, say): put them back and leave it alone. One late
+  // frame now and then is not a reason; a steady share of them is.
+  function pace(raw, now) {
+    if (!adapt || raw > 0.25) return;
+    if (!hold) hold = now + 2000;
+    if (now < hold) { pN = pSum = pLate = 0; return; }
+    pN++; pSum += Math.min(raw, 0.05); if (raw > 0.022) pLate++;
+    if (pN < 75) return;
+    const mean = pSum / pN, late = pLate / pN; pN = pSum = pLate = 0;
+    if (pPrev) { // the step just taken: did it help?
+      if (mean > pPrev * 0.93) { if (++pStrikes >= 2) { dprCap = pBase; adapt = false; resize(); return; } }
+      else { pStrikes = 0; pBase = 0; }
+      pPrev = 0;
+    }
+    if (late < 0.15) return;
+    if (DPR > 0.72) { if (!pBase) pBase = dprCap; pPrev = mean; dprCap = Math.max(0.7, DPR * (late > 0.6 ? 0.72 : 0.84)); hold = now + 500; resize(); }
+    else coarse = true; // as small as it goes: the flock is drawn unsmoothed too
+  }
+  if (document.fonts && document.fonts.load) document.fonts.load("30px " + FONT).then(function () { if (!dead && W) halfSprites(); }, function () {});
   resize(); if (W) reset();
   raf = requestAnimationFrame(frame);
 
