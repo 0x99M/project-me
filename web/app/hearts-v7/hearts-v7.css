@@ -1,0 +1,11 @@
+/* /hearts-v7: one full-screen canvas, a signature and a replay button. Scoped under .hv7. */
+.hv7 { color-scheme: dark; --bg: #0b0609; --ink: #f6e7da; --gold: #f0c76a; position: fixed; inset: 0; background: var(--bg); color: var(--ink); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .hv7 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .hv7 .fade { opacity: 0; transition: opacity 1.6s ease; pointer-events: none; }
+  .hv7 .fade.on { opacity: 1; }
+  .hv7 .sig { position: absolute; left: 0; right: 0; bottom: calc(5vh + 62px + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; font: 400 clamp(30px, 8.4vw, 46px)/1 var(--font-hv7-script), "Great Vibes", "Snell Roundhand", cursive; color: #f8dc94; text-shadow: 0 1px 3px rgba(20, 8, 14, .7), 0 0 14px rgba(20, 8, 14, .75), 0 0 26px rgba(240, 199, 106, .35); }
+  .hv7 .sig svg { width: .5em; height: .47em; margin: 0 .34em; vertical-align: .06em; overflow: visible; filter: drop-shadow(0 0 6px rgba(255, 110, 140, .55)); }
+  .hv7 .again { position: absolute; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); width: 46px; height: 46px; margin-left: -23px; padding: 0; font: 21px/1 serif; color: var(--gold); background: rgba(20, 12, 6, .45); border: 1px solid rgba(240, 199, 106, .45); border-radius: 50%; cursor: pointer; }
+  .hv7 .again.on { pointer-events: auto; }
+  .hv7 .again:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .hv7 .fade { transition-duration: .3s; } }
