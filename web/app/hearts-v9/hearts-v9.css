@@ -1,0 +1,6 @@
+/* /hearts-v9: one look, by choice: a pool at night. The whole screen is the scene's canvas; the only words are for a browser that cannot draw it. Scoped under .hv9. */
+.hv9 { color-scheme: dark; --night: #03040a; --ink: #e9eefb; position: fixed; inset: 0; background: var(--night); color: var(--ink); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .hv9 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  .hv9 .nope { position: absolute; inset: 0; margin: 0; display: none; align-items: center; justify-content: center; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); text-align: center; font: 16px/1.6 system-ui, sans-serif; color: var(--ink); }
+  .hv9.plain .nope { display: flex; }
+  .hv9.plain canvas { display: none; }
