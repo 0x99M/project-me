@@ -1,6 +1,6 @@
 // Static markup for /hearts-v10. The engine draws everything into the one canvas; React never re-renders it.
 export const MARKUP = `
   <canvas id="hv10-gl" tabindex="0" role="img" aria-label="Part one of three. At dusk, where a stream leaves a spring, a golden heart hangs over the water and lets one small light fall into a paper boat. The boat sets off down the stream, seen from just behind it: between orange trees and strawberry plants, past reeds, with lanterns on the banks lighting one after another ahead of it and paper lotuses with candles drifting on the water. It goes over two small falls. In a meadow fireflies gather into a heart above the stream; the boat sails through it and they fly on with it for a while. Night comes down, the trees grow taller, clouds cover the stars and lightning flickers far away. The banks open and the boat comes out onto a wide dark river, where it slows; far out on the water another small light appears, and the two lights pulse in answer to each other as rain begins. Touching the water makes rings and sends the boat on faster."></canvas>
-  <p class="next" lang="ar" dir="rtl">يتبع…</p>
+  <p class="next" lang="ar" dir="rtl"><a href="/hearts-v11" aria-label="يتبع: الجزء الثاني">يتبع…</a></p>
   <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
 `;

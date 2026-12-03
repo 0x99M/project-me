@@ -1,0 +1,6 @@
+// Static markup for /hearts-v11. The engine draws everything into the one canvas; React never re-renders it.
+export const MARKUP = `
+  <canvas id="hv11-gl" tabindex="0" role="img" aria-label="Part two of three. Night on wide dark water, rain falling: a paper boat carrying a small gold light, heart-shaped, and far off another light that pulses in answer to it. The boat sails toward it as the river becomes the sea and a storm comes up: the waves grow until the boat climbs them and drops behind them, lightning shows the clouds from inside, and a lighthouse on a rock turns its beam across the water. One great wave breaks over the boat and its light almost goes out; the far light calls to it with hearts, and it comes back. As the two draw near, the far light is seen to be a second paper boat with a rose-coloured light, and butterflies fly between them. They come side by side and the two lights join into one; the clouds open in the shape of a heart with the moon in it, the rain thins, the sea begins to calm, and the first light of morning shows on the horizon. Touching the water makes rings and sends the boat on faster; touching either light makes it beat."></canvas>
+  <p class="next" lang="ar" dir="rtl">يتبع…</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
