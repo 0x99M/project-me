@@ -1,0 +1,11 @@
+/* /hearts-v10: one look, by choice: a stream at dusk. The whole screen is the scene's canvas; the only words are the two at its end, and those for a browser that cannot draw it. Scoped under .hv10. */
+.hv10 { color-scheme: dark; --night: #03040a; --ink: #e9eefb; --gold: #ffd48a; position: fixed; inset: 0; background: var(--night); color: var(--ink); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .hv10 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; opacity: 0; transition: opacity 1.8s ease; }
+  .hv10.on canvas { opacity: 1; }
+  .hv10 .next { position: absolute; left: 0; right: 0; bottom: calc(9% + env(safe-area-inset-bottom, 0px)); margin: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); text-align: center; pointer-events: none;
+    font: 400 clamp(26px, 7.4vw, 40px)/1.3 var(--font-hv10-mark), "Amiri", "Noto Naskh Arabic", serif; color: var(--gold); text-shadow: 0 0 18px rgba(255, 190, 90, .55), 0 1px 2px rgba(0, 0, 0, .6); opacity: 0; transform: translateY(8px); transition: opacity 3.2s ease, transform 3.2s ease; }
+  .hv10.end .next { opacity: .96; transform: none; }
+  .hv10 .nope { position: absolute; inset: 0; margin: 0; display: none; align-items: center; justify-content: center; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); text-align: center; font: 16px/1.6 system-ui, sans-serif; color: var(--ink); }
+  .hv10.plain .nope { display: flex; }
+  .hv10.plain canvas, .hv10.plain .next { display: none; }
+  @media (prefers-reduced-motion: reduce) { .hv10 canvas, .hv10 .next { transition-duration: .01s; } }
