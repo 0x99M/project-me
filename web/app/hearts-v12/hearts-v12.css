@@ -1,0 +1,13 @@
+/* /hearts-v12: one look, by choice: a shore at daybreak. The whole screen is the scene's canvas; the only letters are the ones at its end, and those for a browser that cannot draw it. Scoped under .hv12. */
+/* --hv12-script is the hand the fruit writes its two words in; the engine reads it to lay the letters out. */
+.hv12 { color-scheme: dark; --night: #03040a; --ink: #e9eefb; --gold: #ffd48a; --hv12-script: var(--font-hv12-naskh), "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", serif; position: fixed; inset: 0; background: var(--night); color: var(--ink); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .hv12 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; opacity: 0; transition: opacity 1.8s ease; }
+  .hv12.on canvas { opacity: 1; }
+  .hv12 .next { position: absolute; left: 0; right: 0; bottom: calc(6% + env(safe-area-inset-bottom, 0px)); margin: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); text-align: center; pointer-events: none;
+    font: 400 clamp(40px, 12vw, 64px)/1.2 var(--font-hv12-mark), "Snell Roundhand", cursive; color: var(--gold); text-shadow: 0 0 18px rgba(255, 190, 90, .55), 0 1px 2px rgba(0, 0, 0, .6); opacity: 0; transform: translateY(8px); transition: opacity 3.2s ease, transform 3.2s ease; }
+  .hv12.end .next { opacity: .96; transform: none; }
+  .hv12 .next span { font: 0.5em/1 system-ui, sans-serif; color: #ff9aa8; vertical-align: 0.25em; margin: 0 0.12em; }
+  .hv12 .nope { position: absolute; inset: 0; margin: 0; display: none; align-items: center; justify-content: center; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); text-align: center; font: 16px/1.6 system-ui, sans-serif; color: var(--ink); }
+  .hv12.plain .nope { display: flex; }
+  .hv12.plain canvas, .hv12.plain .next { display: none; }
+  @media (prefers-reduced-motion: reduce) { .hv12 canvas, .hv12 .next { transition-duration: .01s; } }
