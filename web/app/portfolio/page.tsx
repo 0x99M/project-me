@@ -70,7 +70,7 @@ const apps: App[] = [
     meta: "Android · Coming soon to Google Play",
     blurb: "Home-screen widgets from any API",
     pitch:
-      "Build your own Android widgets. Connect any API, design it by hand or in code, and pin it. Your API keys never leave your phone. No account, no analytics, no ads.",
+      "Build your own Android widgets. Connect any API, design it by hand or in code, and pin it. Your API keys stay on your phone and go only to their own API. No account, no analytics, no ads.",
     color: { accent: "#ff6a55", buttonText: "#111114", glow: "rgba(255,106,85,.45)", tint: "rgba(255,106,85,.12)" },
     link: { href: "https://shadowwidget.com", label: "shadowwidget.com" },
     more: { href: "https://shadowwidget.com/showcase", label: "Showcase: 100 widgets" },
