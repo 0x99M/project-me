@@ -10,6 +10,8 @@ type App = {
   /** The orb's own colour, for the number, button and glow. */
   color: { accent: string; buttonText: string; glow: string; tint: string };
   link: { href: string; label: string };
+  /** A second, smaller link under the button. */
+  more?: { href: string; label: string };
   image: { src: string; alt: string; width: number; height: number };
 };
 
@@ -62,6 +64,23 @@ const apps: App[] = [
       height: 956,
     },
   },
+  {
+    id: "shadowwidget",
+    name: "ShadowWidget",
+    meta: "Android · Coming soon to Google Play",
+    blurb: "Home-screen widgets from any API",
+    pitch:
+      "Build your own Android widgets. Connect any API, design it by hand or in code, and pin it. Your API keys never leave your phone. No account, no analytics, no ads.",
+    color: { accent: "#ff6a55", buttonText: "#111114", glow: "rgba(255,106,85,.45)", tint: "rgba(255,106,85,.12)" },
+    link: { href: "https://shadowwidget.com", label: "shadowwidget.com" },
+    more: { href: "https://shadowwidget.com/showcase", label: "Showcase: 100 widgets" },
+    image: {
+      src: "/portfolio/shadowwidget.png",
+      alt: "Five widgets drawn by ShadowWidget: London weather, a flight, 30-day uptime, a three-day forecast and repository stats",
+      width: 1808,
+      height: 1116,
+    },
+  },
 ];
 
 const socials = [
@@ -70,7 +89,7 @@ const socials = [
   { label: "LinkedIn", href: "https://www.linkedin.com/in/mustafa-alsheikh/" },
 ];
 
-const tickerWords = ["Shadowkit", "Dotpane", "Clipmer", "Small apps, built solo", "Linux · Android · Web"];
+const tickerWords = ["Shadowkit", "Dotpane", "Clipmer", "ShadowWidget", "Small apps, built solo", "Linux · Android · Web"];
 
 function Arrow() {
   return (
@@ -99,14 +118,19 @@ function AppSection({ app, index }: { app: App; index: number }) {
               <span className="pf-app-num">{hex(index + 1)}</span> · {app.meta}
             </p>
           </div>
-          <h2 id={`${app.id}-name`} className="pf-app-name">
+          <h2 id={`${app.id}-name`} className={app.name.length > 10 ? "pf-app-name pf-app-name-long" : "pf-app-name"}>
             {app.name}
           </h2>
           <p className="pf-app-pitch">{app.pitch}</p>
-          <div>
+          <div className="pf-app-links">
             <a className="pf-btn pf-btn-app" href={app.link.href} target="_blank" rel="noopener noreferrer">
               {app.link.label} <Arrow />
             </a>
+            {app.more && (
+              <a className="pf-text-link pf-app-more" href={app.more.href} target="_blank" rel="noopener noreferrer">
+                {app.more.label} <Arrow />
+              </a>
+            )}
           </div>
         </div>
         <div className="pf-app-shot pf-parallax">
@@ -168,7 +192,7 @@ export default function PortfolioPage() {
           </h1>
           <p className="pf-tagline pf-in pf-d3">Small apps, built solo.</p>
           <p className="pf-lede pf-in pf-d4">
-            Shadowkit, Dotpane and Clipmer: designed, built and run by one person, each with its own orb.
+            Shadowkit, Dotpane, Clipmer and ShadowWidget: designed, built and run by one person, each with its own orb.
           </p>
           <div className="pf-actions pf-in pf-d5">
             <a className="pf-btn" href="#shadowkit">
@@ -183,7 +207,7 @@ export default function PortfolioPage() {
         <div
           className="pf-stage-wrap pf-in pf-d2"
           role="img"
-          aria-label="The 0x99M orb in the middle, with the Shadowkit, Dotpane and Clipmer orbs circling it"
+          aria-label="The 0x99M orb in the middle, with the Shadowkit, Dotpane, Clipmer and ShadowWidget orbs circling it"
         >
           <div className="pf-stage">
             <svg className="pf-ring" viewBox="0 0 100 100" aria-hidden="true">
@@ -212,6 +236,13 @@ export default function PortfolioPage() {
                 <div className="pf-counter">
                   <div className="pf-bob3">
                     <OrbVideo name="dotpane" size={180} eager />
+                  </div>
+                </div>
+              </div>
+              <div className="pf-satellite pf-sat-4">
+                <div className="pf-counter">
+                  <div className="pf-bob4">
+                    <OrbVideo name="shadowwidget" size={180} eager />
                   </div>
                 </div>
               </div>
@@ -278,7 +309,7 @@ export default function PortfolioPage() {
             />
             <div className="pf-earlier-body">
               <p className="pf-earlier-meta">
-                <span className="pf-earlier-num">{hex(4)}</span> · AI SaaS · Open source
+                <span className="pf-earlier-num">{hex(5)}</span> · AI SaaS · Open source
               </p>
               <h3>Videos.Recipes</h3>
               <p>
@@ -298,7 +329,7 @@ export default function PortfolioPage() {
           <article className="pf-card pf-earlier-card pf-earlier-text">
             <div className="pf-earlier-body">
               <p className="pf-earlier-meta">
-                <span className="pf-earlier-num">{hex(5)}</span> · Fintech SaaS
+                <span className="pf-earlier-num">{hex(6)}</span> · Fintech SaaS
               </p>
               <h3>Backtesting</h3>
               <p>

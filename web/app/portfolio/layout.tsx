@@ -21,7 +21,7 @@ const mono = localFont({
 export const metadata: Metadata = {
   title: "0x99M · Small apps, built solo",
   description:
-    "Solo developer. Shadowkit, Dotpane and Clipmer: small apps designed, built and run by one person.",
+    "Solo developer. Shadowkit, Dotpane, Clipmer and ShadowWidget: small apps designed, built and run by one person.",
 };
 
 export const viewport: Viewport = {
