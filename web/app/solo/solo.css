@@ -226,6 +226,42 @@
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--muted);
+  flex-wrap: wrap;
+  row-gap: 1.25rem;
+}
+/* the row of app links sits above the copyright line */
+.solo .apps {
+  flex: 0 0 100%;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.solo .apps h2 {
+  margin: 0 0 0.7rem;
+  font: inherit;
+  color: var(--muted);
+}
+.solo .apps ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.solo .apps a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  transition: color 0.15s ease;
+}
+.solo .apps a:hover {
+  color: var(--accent);
 }
 
 /* --- motion --- */

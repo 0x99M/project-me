@@ -682,8 +682,50 @@ a:hover .pf-arrow {
   color: var(--pf-muted);
 }
 
+.pf-apps {
+  width: 100%;
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid var(--pf-line);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--pf-muted);
+}
+
+.pf-root .pf-apps h2 {
+  margin: 0 0 14px;
+  font-family: var(--pf-mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--pf-faint);
+}
+
+.pf-apps ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pf-root .pf-apps a {
+  color: var(--pf-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(226, 194, 255, 0.4);
+  text-underline-offset: 4px;
+}
+
+.pf-root .pf-apps a:hover {
+  color: var(--pf-accent);
+}
+
 .pf-copy {
-  margin-top: 40px !important;
+  margin-top: 16px !important;
   font-size: 14px;
   color: var(--pf-faint);
 }

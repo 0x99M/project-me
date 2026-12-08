@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { AppsRow } from "../apps-row";
 
 type Product = {
   title: string;
@@ -193,6 +194,7 @@ export default function SoloPage() {
         </section>
 
         <footer className="foot">
+          <AppsRow className="apps" />
           <span>© 2026 Mustafa Alsheikh</span>
           <div className="socials">
             {socials.map((social) => (

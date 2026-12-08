@@ -1,5 +1,6 @@
 import { hex } from "./hex";
 import { OrbVideo, type OrbName } from "./orb-video";
+import { AppsRow } from "../apps-row";
 
 type App = {
   id: OrbName;
@@ -363,6 +364,7 @@ export default function PortfolioPage() {
               </a>
             ))}
           </div>
+          <AppsRow className="pf-apps" />
           <p className="pf-copy">© {new Date().getFullYear()} Mustafa Alsheikh · 0x99m.com</p>
         </div>
       </footer>
