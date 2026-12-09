@@ -1,0 +1,19 @@
+/* /hearts-v15: one look, by choice: a meadow at noon, then the dark it floats in. The whole screen is the scene's canvas. Scoped under .hv15. */
+.hv15 { color-scheme: dark; --night: #05040d; --ink: #e9eefb; --gold: #ffd48a; position: fixed; inset: 0; background: var(--night); color: var(--ink); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .hv15 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; opacity: 0; transition: opacity 1.8s ease; cursor: pointer; }
+  .hv15.on canvas { opacity: 1; }
+  .hv15 .next { position: absolute; left: 0; right: 0; top: 48%; margin: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); text-align: center; pointer-events: none;
+    font: 400 clamp(38px, 11vw, 64px)/1.2 var(--font-hv15-mark), "Snell Roundhand", cursive; color: var(--gold); text-shadow: 0 0 18px rgba(255, 190, 90, .55), 0 1px 2px rgba(0, 0, 0, .6); opacity: 0; transform: translateY(calc(-50% + 8px)); transition: opacity 2.6s ease, transform 2.6s ease; }
+  .hv15.end .next { opacity: .96; transform: translateY(-50%); }
+  .hv15 .next span { font: 0.5em/1 system-ui, sans-serif; color: #ff9aa8; vertical-align: 0.25em; margin: 0 0.12em; }
+  /* the ring that asks to be touched: one steady circle, two that widen and fade */
+  .hv15 .tap { position: absolute; left: 50%; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; margin-left: -28px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 0 14px rgba(255, 220, 190, .7), inset 0 0 10px rgba(255, 220, 190, .35); pointer-events: none; opacity: 0; transition: opacity .9s ease; }
+  .hv15.wait .tap { opacity: 1; }
+  .hv15 .tap::before, .hv15 .tap::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .85); animation: hv15-ring 2.2s ease-out infinite; }
+  .hv15 .tap::after { animation-delay: 1.1s; }
+  @keyframes hv15-ring { from { transform: scale(1); opacity: .85; } to { transform: scale(2.3); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .hv15 .tap::before, .hv15 .tap::after { animation: none; opacity: 0; } }
+  .hv15 .nope { position: absolute; inset: 0; margin: 0; display: none; align-items: center; justify-content: center; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); text-align: center; font: 16px/1.6 system-ui, sans-serif; color: var(--ink); }
+  .hv15.plain .nope { display: flex; }
+  .hv15.plain canvas, .hv15.plain .next, .hv15.plain .tap { display: none; }
+  @media (prefers-reduced-motion: reduce) { .hv15 canvas, .hv15 .next { transition-duration: .01s; } }
