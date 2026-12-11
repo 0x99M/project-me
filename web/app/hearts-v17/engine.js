@@ -1,0 +1,1169 @@
+// /hearts-v17 "The Eclipse": the fifth bead holds the sky. A gold sun and a rose moon meet, draw a heart across the stars together, and end as an eclipse with its ring of light; drawn back, five beads on the giant heart are alive.
+// Two shaders: one for the beads (ours holds the sky; above it the tide of /hearts-v16, the meadow of /hearts-v15, the morning of /hearts-v14 and the storm of /hearts-v13, each at its end; the rest are empty glass), one for the dark behind them.
+// assets: where the five pictures are (nebula, sun, moon, corona, planets). Without them the bodies are plain discs.
+export function startHeartsV17(root, assets) {
+  const glc = root.querySelector("#hv17-gl");
+  const gl = glc.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+  if (!gl) throw new Error("no webgl2");
+  let dead = false, raf = 0;
+
+  // ---------- the heart's outline, and the beads set evenly along it
+  const N = 210, HCY = 0.16;
+  const curve = [];
+  for (let i = 0; i <= 4000; i++) {
+    const a = (i / 4000) * Math.PI * 2, s = Math.sin(a);
+    curve.push([s * s * s, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16 + HCY]);
+  }
+  const cum = [0];
+  for (let i = 1; i < curve.length; i++) cum.push(cum[i - 1] + Math.hypot(curve[i][0] - curve[i - 1][0], curve[i][1] - curve[i - 1][1]));
+  const PERIM = cum[cum.length - 1], SPACE = PERIM / N, RAD = SPACE * 0.44;
+  const dots = [];
+  for (let i = 0, j = 0; i < N; i++) {
+    const want = (i + 0.5) * SPACE;
+    while (cum[j + 1] < want) j++;
+    const f = (want - cum[j]) / (cum[j + 1] - cum[j]);
+    dots.push([curve[j][0] + (curve[j + 1][0] - curve[j][0]) * f, curve[j][1] + (curve[j + 1][1] - curve[j][1]) * f]);
+  }
+  // the one we begin inside: on the outer side of the right lobe
+  let STORM = 0;
+  for (let i = 1, best = 9; i < N; i++) { const d = Math.hypot(dots[i][0] - 0.93, dots[i][1] - 0.52); if (d < best) { best = d; STORM = i; } }
+  // the storm was the first bead; the morning is the one just under it, and the last clouds leave toward the storm
+  const STEP = dots[(STORM + 1) % N][1] < dots[(STORM + N - 1) % N][1] ? 1 : N - 1;
+  const MORN = (STORM + STEP) % N, MEAD = (MORN + STEP) % N, TIDE = (MEAD + STEP) % N, HOME = (TIDE + STEP) % N;   // the meadow, the tide, then the sky, each the next one down
+  const SIDE = [dots[STORM][0] - dots[MORN][0], dots[STORM][1] - dots[MORN][1]];
+  { const l = Math.hypot(SIDE[0], SIDE[1]); SIDE[0] /= l; SIDE[1] /= l; }
+
+  // ---------- shaders
+  const COMMON = `#version 300 es
+precision highp float;
+uniform sampler2D uN;
+uniform float uT;
+float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return texture(uN, (i + f + .5) / 256.).r; }
+float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * nz(p); p = p * 2.03 + vec2(17., 9.); a *= .5; } return v; }
+float fbmLo(vec2 p, out float lo) { float v = 0., a = .5; lo = 0.; for (int i = 0; i < 5; i++) { v += a * nz(p); if (i == 2) lo = v; p = p * 2.03 + vec2(17., 9.); a *= .5; } return v; }
+float fbm3(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 3; i++) { v += a * nz(p); p = p * 2.03 + vec2(17., 9.); a *= .5; } return v; }
+vec3 hash3(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+float gTrail = .16;
+float hash1(float p) { p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+// One layer of falling hearts. q: place; cell: spacing; speed: fall per second; px: screen pixels per unit of q; blur: softness (out of focus); returns colour and cover, cover already applied.
+vec4 rain(vec2 q, float cell, float speed, float seed, float blur, float px, vec3 cA, vec3 cB, float many) {
+  vec2 u = q / cell;
+  float cx = floor(u.x), hc = hash1(cx * 1.37 + seed * 7.1);
+  u.y += uT * speed * (.75 + .5 * hc) / cell + hc * 41.;
+  vec2 id = vec2(cx, floor(u.y)), f = fract(u) - .5;
+  vec3 r = hash3(id + seed * 3.7);
+  if (r.x > many) return vec4(0.);
+  float sz = mix(.10, .19, r.y);
+  float ppx = px * cell;                       // pixels per cell
+  float show = smoothstep(1.2, 3.5, sz * ppx);  // too small to be a heart: let it go
+  if (show <= 0.) return vec4(0.);
+  vec2 c = vec2((r.z - .5) * .24 + .045 * sin(uT * (.7 + r.y) + r.x * 40.), (fract(r.x * 7.7) - .5) * .2);
+  vec2 l = f - c;
+  float rot = .32 * sin(uT * (.5 + r.z) + r.y * 30.), cs = cos(rot), sn = sin(rot);
+  vec2 p = vec2(cs * l.x - sn * l.y, sn * l.x + cs * l.y) / sz * 1.25; p.y += .12;
+  float a = dot(p, p) - 1., y3 = p.y * p.y * p.y;
+  float F = a * a * a - p.x * p.x * y3;
+  vec2 g = vec2(6. * p.x * a * a - 2. * p.x * y3, 6. * p.y * a * a - 3. * p.x * p.x * p.y * p.y);
+  float d = F / max(length(g), .02) * sz / 1.25;   // about the distance to the heart's edge, in cells
+  float aa = max(blur, 1.1 / ppx);
+  float fill = smoothstep(aa, -aa, d);
+  vec3 col = mix(cA, cB, step(.55, fract(r.x * 13.)));
+  col = mix(col * .78, col, smoothstep(0., -.05 - blur, d));                     // a darker edge
+  col += vec3(1., .95, .9) * (.30 * clamp(p.y * .5 + .35 - p.x * .25, 0., 1.) + .45 * smoothstep(.34, .0, length(p - vec2(-.42, .42))));
+  float rr = length(l) / sz, glow = exp(-rr * rr * 2.2) * .34;
+  float dy = l.y, tr = smoothstep(sz * .22, 0., abs(l.x)) * smoothstep(.36, .02, dy) * step(0., dy) * gTrail;
+  float cover = clamp(fill + tr, 0., 1.);
+  return vec4(col * fill + mix(cA, vec3(1.), .5) * (glow + tr), cover + glow * .35) * show;
+}
+`;
+  const VS_DOT = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 aQ;
+layout(location=1) in vec4 aA;   // centre from the camera (x, y), radius, seed
+layout(location=2) in vec2 aB;   // 1 an empty bead, 2 the storm, 3 the morning, 4 the meadow, 5 the tide (ours); extra light
+uniform vec2 uView; uniform float uPx;
+out vec2 vQ; flat out vec4 vI;
+void main() { vQ = aQ * 4.8; vI = vec4(aA.w, aA.z * uPx, aB.x, aB.y); gl_Position = vec4((aA.xy + aQ * 4.8 * aA.z) * uView, 0., 1.); }`;
+  const FS_DOT = COMMON + `
+uniform vec3 uFlash;   // lightning: how bright now, where across the sky, which bolt
+uniform vec2 uSide;    // which way the storm's bead lies
+uniform float uS;      // the meadow's story, in seconds (here it has ended)
+uniform float uW;      // the tide's story, in seconds (ended too)
+uniform vec3 uSun, uMoon;   // the two bodies: where, and how big
+uniform sampler2D uNeb, uSunT, uMoonT, uCor, uPl;   // the pictures: the sky's dust, the sun, the moon, his light round her, the three worlds side by side
+uniform vec4 uC;       // how far round the heart they have drawn, how much of him she covers, the jewel, the seconds
+in vec2 vQ; flat in vec4 vI;
+out vec4 o;
+vec4 cloud(vec2 q, float sc, vec2 drift, float cover, vec3 lit, vec3 shd, float warp) {
+  vec2 p = q * vec2(sc * .58, sc) + drift;
+  if (warp > 0.) p += (fbm3(p * .5 + 3. + vec2(0., uT * .05)) - .5) * warp;
+  float lo, d = fbmLo(p, lo), d2 = fbm3(p + vec2(.14, .3));
+  float a = smoothstep(cover, cover + .2, d);
+  float sh = clamp(.5 + (lo - d2) * 3.4, 0., 1.);
+  vec3 c = mix(shd, lit, sh);
+  c = mix(c, lit, smoothstep(cover + .02, cover + .12, d) * (1. - smoothstep(cover + .12, cover + .3, d)) * .35);   // a lit rim
+  return vec4(c * a, a);
+}
+// How far p is from the edge of a heart about one unit across (below zero inside).
+float hd(vec2 p) { p.y += .12; float a = dot(p, p) - 1., y3 = p.y * p.y * p.y, F = a * a * a - p.x * p.x * y3;
+  vec2 g = vec2(6. * p.x * a * a - 2. * p.x * y3, 6. * p.y * a * a - 3. * p.x * p.x * p.y * p.y); return F / max(length(g), .02); }
+// The spring (سلسبيل): where it runs at each depth of the field, and how wide.
+const float HOR = -.07;
+float strX(float dp) { return -.05 + (.03 + dp * .5) * sin(dp * 13. - .84); }
+float strW(float dp) { return .003 + dp * .06; }
+// The story: the field waits, dry and in bud; the spring comes down from the hills and what it reaches opens.
+float reach(float dp) { return 2. + 8. * pow(min(dp, 1.), .625); }   // when the water gets this far
+// One row of heart flowers. cell: spacing; yTop..yBot: the strip of field they grow in; many: how full; haze: how far off (paler).
+vec4 flower(vec2 q, float ox, float cell, float seed, float px, float yTop, float yBot, float many, float haze) {
+  q.x += ox;
+  vec2 u = q / cell, id = floor(u), f = fract(u) - .5;
+  vec2 qq = (id + .5) * cell;
+  if (qq.y > yTop + cell || qq.y < yBot - cell) return vec4(0.);
+  vec3 r = hash3(id + seed * 5.3);
+  // more of them where the water is, none in it, and room left round the chosen one
+  float dpc = max(HOR - qq.y, 0.), dxs = abs(qq.x - ox - strX(dpc)) - strW(dpc);
+  if (dxs < cell * .3) return vec4(0.);
+  if (length(vec2(qq.x - ox, qq.y) - vec2(-.04, -.30)) < .085 + cell * .5) return vec4(0.);
+  if (r.x > many * mix(.5, 1.7, exp(-dxs * 9.))) return vec4(0.);
+  float ppx = px * cell, show = smoothstep(2., 5., .16 * ppx);
+  if (show <= 0.) return vec4(0.);
+  float b = smoothstep(0., 1.6, uS - reach(dpc) - max(dxs, 0.) * 10.);   // in bud until the water has come, nearest the water first
+  float sz = mix(.13, .19, r.y) * mix(.36, 1., b) * (1. + .22 * sin(b * 3.1416)), aa = 1.2 / ppx;
+  float sway = .05 * sin(uT * (.7 + .3 * r.y) + r.z * 20. + qq.x * 8.) + .04 * sin(uT * .43 + qq.x * 3.);
+  vec2 head = vec2((r.z - .5) * .36, .10 + (fract(r.x * 31.) - .5) * .18);
+  float t = clamp((f.y + .5) / (head.y + .5), 0., 1.);
+  float sx = head.x + sway * t * t;
+  float stem = smoothstep(.014 + aa, .014 - aa, abs(f.x - sx)) * step(f.y, head.y) * smoothstep(-.5, -.2, f.y);
+  // a leaf on the stem
+  vec2 lf = f - vec2(sx + .05 * sign(r.z - .5), mix(-.3, -.1, r.y));
+  lf.x *= sign(r.z - .5);
+  float leaf = smoothstep(aa, -aa, length(lf * vec2(1., 2.2) - vec2(0., lf.x * .9)) - .05);
+  vec2 l = f - head - vec2(sway, 0.);
+  float rot = sway * 2.2, cs = cos(rot), sn = sin(rot);
+  vec2 p = vec2(cs * l.x - sn * l.y, sn * l.x + cs * l.y) / sz * 1.25; p.y += .12;
+  float a = dot(p, p) - 1., y3 = p.y * p.y * p.y;
+  float F = a * a * a - p.x * p.x * y3;
+  vec2 g = vec2(6. * p.x * a * a - 2. * p.x * y3, 6. * p.y * a * a - 3. * p.x * p.x * p.y * p.y);
+  float dd = F / max(length(g), .02) * sz / 1.25;
+  float fill = smoothstep(aa, -aa, dd);
+  float k = fract(r.x * 13.7);
+  vec3 col = k < .4 ? vec3(1., .30, .50) : k < .65 ? vec3(1., .72, .24) : k < .85 ? vec3(1., .80, .88) : vec3(.74, .50, 1.);
+  col = mix(vec3(.36, .60, .26), col, b);
+  col = mix(col * .74, col, smoothstep(0., -.05, dd));
+  col += vec3(1., .96, .9) * (.26 * clamp(p.y * .5 + .35 - p.x * .25, 0., 1.) + .4 * smoothstep(.34, .0, length(p - vec2(-.42, .42))));
+  vec3 green = vec3(.13, .40, .16);
+  vec3 c = mix(green, col, fill);
+  float al = max(max(stem, leaf), fill);
+  c = mix(c, vec3(.56, .74, .62), haze);
+  return vec4(c * al, al) * show;
+}
+// The chosen one (مصطفى): one heart at the water's edge that does not stop growing. Its stem climbs out of the sky and through the dark to the moon,
+// and there it becomes the moon: a great heart of gold, and the spring follows it up and covers it with clear water.
+const vec2 CB = vec2(-.035, -.44);
+const float YTOP = 4.2, BIG = .19;
+float climb() { float u = clamp((uS - 11.5) / 12.5, 0., 1.); return u * u * u * (u * (u * 6. - 15.) + 10.); }
+float stemX(float y) { float h = y - CB.y; return CB.x + .06 * sin(h * 1.9) * smoothstep(0., .8, h) * smoothstep(YTOP - CB.y, YTOP - CB.y - .9, h); }
+vec4 chosen(vec2 q, float px) {
+  float grow = smoothstep(reach(.37), reach(.37) + 3., uS), hb = smoothstep(9., 10.6, uS), E = climb();
+  float big = smoothstep(23.4, 26.6, uS), lv = smoothstep(26.8, 30.6, uS);
+  float tip = CB.y + .20 * mix(.2, 1., grow) + (YTOP - CB.y - .20) * E;
+  float sz = mix(.058 * mix(.3, 1., hb) * (1. + .22 * sin(hb * 3.1416)), BIG, big);
+  float sx = stemX(q.y), dx = q.x - sx;
+  if (abs(dx) > .62 || q.y < CB.y - .03 || q.y > tip + .75) return vec4(0.);
+  float aa = 1.2 / px;
+  float sway = (.012 * sin(uT * .55) + .006 * sin(uT * .23 + 1.)) * (1. - big);
+  float nearTip = smoothstep(tip - .2, tip, q.y);
+  float sw = .0036 + .0016 * smoothstep(1.2, 0., tip - q.y) * E;
+  float stem = smoothstep(sw + aa, sw - aa, abs(dx - sway * nearTip * nearTip)) * step(CB.y, q.y) * step(q.y, tip);
+  // leaves, one after another up the stem, each opening as the tip passes it
+  float lc = floor((q.y - CB.y) / .09 - .1), ly = CB.y + (lc + .6) * .09, sg = mod(lc, 2.) < .5 ? 1. : -1.;
+  float open = smoothstep(ly + .02, ly + .16, tip) * step(0., lc);
+  vec2 lf = vec2(q.x - stemX(ly), q.y - ly); lf.x *= sg;
+  lf = vec2(lf.x * .8 + lf.y * .6, -lf.x * .6 + lf.y * .8) - vec2(.024, 0.);
+  float leaf = smoothstep(aa, -aa, length(lf * vec2(1., 2.6)) - .024 * open) * step(.01, open);
+  // the water going up after it: light running along the stem
+  float wy = CB.y + (YTOP - CB.y) * smoothstep(13., 26.8, uS);
+  float wetS = smoothstep(wy + .02, wy - .06, q.y) * smoothstep(13., 14.5, uS);
+  vec3 green = mix(vec3(.12, .40, .16), vec3(.34, .70, .76), wetS * .5);
+  vec2 bq = vec2(dx - sway * nearTip * nearTip, (fract(q.y * 7. - uT * .9) - .5) / 7.);
+  float bead = smoothstep(.0105 + aa, .0105 - aa, length(bq)) * wetS * step(CB.y, q.y) * step(q.y, tip - .01);
+  // a small heart opens beside each leaf, rose then gold, turn about
+  vec2 bl = vec2(q.x - stemX(ly) + sg * .034, q.y - ly - .03);
+  float bo = smoothstep(ly + .2, ly + .55, tip) * step(0., lc), bsz = .017 * bo + .0001;
+  float bud = smoothstep(aa / bsz, -aa / bsz, hd(bl / bsz * 1.25)) * step(.02, bo);
+  vec3 budC = (mod(lc, 4.) < 1.5 ? vec3(1., .40, .58) : vec3(1., .76, .34)) + vec3(.35) * smoothstep(.012, .0, length(bl - vec2(-.005, .006)));
+  // gold dust shaken from the heart as it climbs
+  vec2 du = vec2(dx * 60., q.y * 60. + uT * 1.6), di = floor(du); vec3 dr = hash3(di + 31.);
+  vec2 df = fract(du) - .5 - (dr.yz - .5) * .6;
+  float dust = step(dr.x, .34) * exp(-dot(df, df) * 34.) * exp(-abs(dx) * 16.) * smoothstep(tip - .75, tip - .05, q.y) * step(q.y, tip + .06) * min(1., E * (1. - E) * 9.) * (.5 + .5 * sin(uT * (3. + 4. * dr.y) + dr.z * 40.));
+  vec2 hc = vec2(stemX(tip) + sway, tip + sz * .55), l = q - hc;
+  float beat = 1. + .05 * pow(max(0., sin(uT * 1.9)), 6.) + .03 * pow(max(0., sin(uT * 1.9 - .5)), 6.);
+  float rot = sway * 3., cs = cos(rot), sn = sin(rot);
+  vec2 p = vec2(cs * l.x - sn * l.y, sn * l.x + cs * l.y) / (sz * beat) * 1.25; p.y += .12;
+  float a = dot(p, p) - 1., y3 = p.y * p.y * p.y;
+  float F = a * a * a - p.x * p.x * y3;
+  vec2 g = vec2(6. * p.x * a * a - 2. * p.x * y3, 6. * p.y * a * a - 3. * p.x * p.x * p.y * p.y);
+  float dd = F / max(length(g), .02) * sz / 1.25;
+  float fill = smoothstep(aa, -aa, dd);
+  vec3 col = mix(vec3(1., .22, .42), vec3(1., .62, .30), clamp(p.y * .45 + .45, 0., 1.));
+  // on the moon it is all gold
+  vec3 au = mix(vec3(.93, .56, .12), vec3(1., .86, .42), clamp(p.y * .4 + .55 - p.x * .2, 0., 1.));
+  if (big > 0. && fill > 0.) au *= .88 + .2 * fbm3(p * 2.2 + 3.);
+  col = mix(col, au, big);
+  col = mix(vec3(.36, .60, .26), col, hb);
+  col = mix(col * .8, col, smoothstep(0., -.012 - .03 * big, dd));
+  col += vec3(1., .96, .88) * (.30 * clamp(p.y * .5 + .35 - p.x * .25, 0., 1.) + .55 * smoothstep(.36, .0, length(p - vec2(-.42, .42)))) * (1. - .45 * big);
+  col = mix(col, vec3(1., .9, .6), smoothstep(-.004, 0., dd) * fill * .55);    // a rim of gold
+  float rr = length(l) / sz;
+  float glow = (exp(-rr * rr * .55) * .42 + exp(-rr * 1.1) * .16) * (.85 + .25 * (beat - 1.) * 20.);
+  float an = atan(l.y, l.x), rays = .5 + .5 * sin(an * 9. + uT * .25) * sin(an * 5. - uT * .17);
+  glow += rays * exp(-rr * .9) * .10 * smoothstep(.8, 1.6, rr);
+  glow *= hb;
+  float bt = uS - 10.3;   // as it opens, one ring of light goes out over the field
+  if (bt > 0. && bt < 5.) glow += exp(-pow((rr - bt * 2.6) * 1.5, 2.)) * exp(-bt * 1.2) * .9 * smoothstep(4.8, 3.2, rr);
+  bt = uS - 26.4;         // and one more when it has become the moon
+  if (bt > 0. && bt < 6.) glow += exp(-pow((rr - 1. - bt * .9) * 2.2, 2.)) * exp(-bt * .8) * .8;
+  vec3 c = mix(green, col, fill);
+  float al = max(max(stem, leaf), fill);
+  if (fill < .5) { c = mix(c, budC, bud); al = max(al, bud); }
+  c = mix(c, vec3(.74, .93, 1.) + vec3(.5) * smoothstep(.008, .0, length(bq - vec2(-.003, .003))), bead * (1. - fill)); al = max(al, bead * (1. - fill));
+  vec3 outc = c * al + vec3(1., .82, .46) * (glow + dust * .9) * (1. - fill);
+  // the clear water: it rises over the heart from below and stays, a skin of it all round, light moving in it
+  if (lv > 0.) {
+    // the water's own outline: the same heart, a little larger all round
+    vec2 pw = (p + vec2(0., .03)) / (1.11 + .012 * sin(atan(p.y, p.x) * 5. + uT * 1.3));
+    float a2 = dot(pw, pw) - 1., w3 = pw.y * pw.y * pw.y, F2 = a2 * a2 * a2 - pw.x * pw.x * w3;
+    vec2 g2 = vec2(6. * pw.x * a2 * a2 - 2. * pw.x * w3, 6. * pw.y * a2 * a2 - 3. * pw.x * pw.x * pw.y * pw.y);
+    float wd = F2 / max(length(g2), .02) * sz * 1.11 / 1.25;
+    float wfill = smoothstep(aa, -aa, wd);
+    float level = mix(-1.5, 1.6, lv) + .035 * sin(p.x * 7. + uT * 2.2) * (1. - lv);
+    float cov = wfill * smoothstep(level + .03, level - .03, p.y);
+    vec2 wp = p * 3.2;
+    float ca = pow(max(0., 1. - abs(nz(wp + vec2(uT * .22, uT * .10)) - nz(wp * 1.13 - vec2(uT * .18, -uT * .12) + 9.)) * 4.), 2.);
+    float skin = cov * (1. - fill);                                        // water past the heart's own edge
+    vec3 wcol = outc * mix(vec3(1.), vec3(.86, .97, 1.06), cov * fill);     // gold seen through it, a breath cooler
+    wcol += vec3(.95, 1., 1.) * ca * .15 * cov * fill;
+    // her small hearts, rose, going round in the water over his gold
+    if (cov * fill > 0. && lv > .85) for (int i = 0; i < 5; i++) {
+      float ang = uT * .33 + float(i) * 1.2566, hsz = .10 + .02 * sin(float(i) * 2.1);
+      vec2 hp = (p - vec2(cos(ang) * .60, sin(ang) * .40 + .22)) / hsz; hp.y -= .12;
+      float tl = .3 * sin(uT * .8 + float(i)), sh = smoothstep(.12, -.12, hd(vec2(cos(tl) * hp.x - sin(tl) * hp.y, sin(tl) * hp.x + cos(tl) * hp.y) * 1.25));
+      wcol = mix(wcol, vec3(1., .50, .66) + vec3(.4) * smoothstep(.5, .0, length(hp - vec2(-.3, .35))), sh * .8 * cov * fill * smoothstep(.85, 1., lv));
+    }                       // the light net
+    wcol = mix(wcol, vec3(.55, .84, 1.) * .5 + vec3(1.) * ca * .12, skin * .5);
+    wcol += vec3(1.) * skin * smoothstep(-.007, -.001, wd) * .6;            // its bright outer edge
+    wcol += vec3(1.) * cov * (.5 * smoothstep(.30, .0, length(p - vec2(-.46, .50))) + .22 * smoothstep(.14, .0, length(p - vec2(.50, .26) - .03 * vec2(sin(uT * .7), cos(uT * .9)))));
+    wcol += vec3(.8, .95, 1.) * wfill * exp(-abs(p.y - level) * 40.) * .7 * (1. - smoothstep(.9, 1., lv));   // the rising line
+    outc = wcol; al = max(al, skin * .5);
+  }
+  return vec4(outc, al);
+}
+// A butterfly or two, wandering.
+vec4 bfly(vec2 q, float cell, float seed, float px) {
+  vec2 u = q / cell + vec2(uT * .02, 0.), id = floor(u), f = fract(u) - .5;
+  vec3 r = hash3(id + seed + 77.);
+  if (r.x > .6) return vec4(0.);
+  float ppx = px * cell; if (ppx < 90.) return vec4(0.);
+  float tt = uT * (.35 + .3 * r.y) + r.z * 30.;
+  vec2 c = vec2(.26 * sin(tt * 1.3) + .06 * sin(tt * 5.1), .2 * sin(tt * 1.9 + 1.) + .05 * sin(tt * 7.3));
+  vec2 p = (f - c) / .05;
+  float tilt = .5 * cos(tt * 1.3); p = vec2(cos(tilt) * p.x - sin(tilt) * p.y, sin(tilt) * p.x + cos(tilt) * p.y);
+  float flap = .25 + .75 * abs(sin(uT * 9. + r.z * 9.));
+  p.x = abs(p.x) / flap;
+  float aa = 1.3 / (ppx * .05);
+  float up = length((p - vec2(.52, .22)) / vec2(.52, .62)) - 1., lo = length((p - vec2(.38, -.42)) / vec2(.38, .44)) - 1.;
+  float wing = smoothstep(aa, -aa, min(up, lo) * .4);
+  float body = smoothstep(aa, -aa, length(vec2(p.x * flap * 3.2, p.y * .75)) - .55);
+  vec3 wc = r.y < .34 ? vec3(1., .62, .14) : r.y < .67 ? vec3(1., .97, .9) : vec3(.42, .68, 1.);
+  wc = mix(wc, wc * .35, smoothstep(-.35, .0, min(up, lo)));
+  vec3 col = mix(wc, vec3(.12, .08, .06), body);
+  float al = max(wing, body);
+  return vec4(col * al, al);
+}
+// ---------- the tide. The golden heart is the moon now (المصطفى), and the sea under it is hers (سلسبيل): it rises to him.
+const vec2 MO = vec2(0., .14);
+const float MSZ = .105;
+float q5(float u) { u = clamp(u, 0., 1.); return u * u * u * (u * (u * 6. - 15.) + 10.); }
+// the top of the water: level at first, then it swells toward the heart
+float seaTop(float x) { float r = q5((uW - 12.) / 10.); return -.16 + .055 * r + .20 * r * exp(-x * x * 19.) + .0025 * sin(x * 46. - uT * 1.5) * r; }
+// the heart of gold under its skin of clear water, as the meadow's story left it
+vec4 moonH(vec2 l, float px) {
+  float aa = 1.2 / px, sz = MSZ;
+  float beat = 1. + .04 * pow(max(0., sin(uT * 1.9)), 6.) + .025 * pow(max(0., sin(uT * 1.9 - .5)), 6.);
+  vec2 p = l / (sz * beat) * 1.25; p.y += .12;
+  float a = dot(p, p) - 1., y3 = p.y * p.y * p.y, F = a * a * a - p.x * p.x * y3;
+  vec2 g = vec2(6. * p.x * a * a - 2. * p.x * y3, 6. * p.y * a * a - 3. * p.x * p.x * p.y * p.y);
+  float dd = F / max(length(g), .02) * sz / 1.25, fill = smoothstep(aa, -aa, dd);
+  vec3 au = mix(vec3(.95, .52, .10), vec3(1., .80, .34), clamp(p.y * .4 + .55 - p.x * .2, 0., 1.));
+  au *= .88 + .2 * fbm3(p * 2.2 + 3.);
+  // once they have met her rose goes up into him: one heart of two halves, gold and rose, a seam of light between
+  float join = smoothstep(21.5, 27.5, uW);
+  if (join > 0.) {
+    float sx = .26 * sin(p.y * 2.3 + .5 + .35 * sin(uT * .5)), lvl = mix(-1.35, 1.6, join) + .05 * sin(p.x * 6. + uT * 2.2) * (1. - join);
+    float under = smoothstep(lvl + .05, lvl - .05, p.y), side = smoothstep(-.035, .035, p.x - sx) * under;
+    vec3 ro = mix(vec3(.93, .20, .42), vec3(1., .56, .68), clamp(p.y * .4 + .55 - p.x * .2, 0., 1.)) * (.88 + .2 * fbm3(p * 2.2 + 9.));
+    au = mix(au, ro, side);
+    au += vec3(1., .93, .86) * (exp(-pow((p.x - sx) / .05, 2.)) * under * .55 + exp(-abs(p.y - lvl) * 26.) * .5 * (1. - smoothstep(.9, 1., join)) * step(sx, p.x));
+  }
+  au = mix(au * .8, au, smoothstep(0., -.022, dd));
+  au += vec3(1., .96, .88) * (.30 * clamp(p.y * .5 + .35 - p.x * .25, 0., 1.) + .55 * smoothstep(.36, .0, length(p - vec2(-.42, .42)))) * .55;
+  au = mix(au, vec3(1., .9, .6), smoothstep(-.003, 0., dd) * fill * .55);
+  vec2 pw = (p + vec2(0., .02)) / (1.075 + .010 * sin(atan(p.y, p.x) * 5. + uT * 1.3));
+  float a2 = dot(pw, pw) - 1., w3 = pw.y * pw.y * pw.y, F2 = a2 * a2 * a2 - pw.x * pw.x * w3;
+  vec2 g2 = vec2(6. * pw.x * a2 * a2 - 2. * pw.x * w3, 6. * pw.y * a2 * a2 - 3. * pw.x * pw.x * pw.y * pw.y);
+  float wd = F2 / max(length(g2), .02) * sz * 1.075 / 1.25, wfill = smoothstep(aa, -aa, wd);
+  vec2 wp = p * 3.2;
+  float ca = pow(max(0., 1. - abs(nz(wp + vec2(uT * .22, uT * .10)) - nz(wp * 1.13 - vec2(uT * .18, -uT * .12) + 9.)) * 4.), 2.);
+  float skin = wfill * (1. - fill);
+  vec3 c = au * fill * vec3(1.04, .96, .90);
+  c += vec3(1., .97, .9) * ca * .10 * fill;
+  c = mix(c, vec3(.50, .80, 1.) * .55 + vec3(1.) * ca * .12, skin * .4);
+  c += vec3(.9, .97, 1.) * skin * smoothstep(-.004, -.0006, wd) * .7;
+  c += vec3(1.) * wfill * (.5 * smoothstep(.30, .0, length(p - vec2(-.46, .50))) + .22 * smoothstep(.14, .0, length(p - vec2(.50, .26) - .03 * vec2(sin(uT * .7), cos(uT * .9)))));
+  return vec4(c, max(fill, skin * .4));
+}
+// ---------- the sky. A small world lit from one side.
+vec4 orb(vec2 l, float r, float tile, vec3 L, float px) {
+  float dd = length(l) / r; if (dd > 1.15) return vec4(0.);
+  float aa = 1.3 / (px * r), m = smoothstep(1. + aa, 1. - aa, dd);
+  vec3 n = vec3(l / r, sqrt(max(0., 1. - dd * dd)));
+  float lit = clamp(dot(n, L), 0., 1.);
+  vec3 t = textureLod(uPl, vec2((tile + clamp(l.x / r * .485 + .5, .01, .99)) / 3., l.y / r * .485 + .5), max(0., log2(128. / (r * px)))).rgb;
+  vec3 c = t * (.13 + 1.2 * lit) + vec3(.3, .4, .7) * pow(1. - n.z, 3.) * .3 * lit;
+  return vec4(c * m, m);
+}
+const float HSZ = .23;
+void main() {
+  float d = length(vQ), px = vI.y, seed = vI.x, aa = 1.2 / px, fl = uFlash.x;
+  bool ours = vI.z > 1.5, storm = ours && vI.z < 2.5, noon = vI.z > 3.5 && vI.z < 4.5, tide = vI.z > 4.5 && vI.z < 5.5, sky6 = vI.z > 5.5;
+  float lod = smoothstep(5., 18., px);
+  // the other beads are empty glass, gold to rose; ours holds the storm
+  vec3 tint = mix(vec3(1., .80, .55), vec3(1., .52, .64), hash1(seed * 2.3));
+  if (!storm) fl = 0.;
+  vec3 glowC = storm ? mix(vec3(.80, .82, 1.), vec3(1.), fl) * (1. + 1.4 * fl) : sky6 ? vec3(.86, .80, 1.) : tide ? vec3(1., .76, .66) : noon ? vec3(.84, 1., .74) : ours ? vec3(1., .86, .58) : tint;
+  vec3 halo = glowC * (exp(-max(d - 1., 0.) * 4.2) * .34 + exp(-max(d - 1., 0.) * 16.) * .5) * (1. + vI.w * 1.6) * (1. + 1.1 * (1. - lod)) * (ours ? 1. : mix(1., .55, lod)) * smoothstep(2.4, 1.5, d);
+  if (d > 1. + aa) { o = vec4(halo, 0.); return; }
+  float inside = smoothstep(1. + aa, 1. - aa, d);
+  vec3 plainC = mix(glowC, vec3(1.), .25) * (1.08 - .25 * d * d) + vec3(1.) * .5 * exp(-dot(vQ - vec2(-.3, .35), vQ - vec2(-.3, .35)) * 5.);
+  if (!ours) {
+    // clear glass: a bright edge, a spot of light, a little of its colour, and the dark showing through
+    float edge = smoothstep(.8, .985, d), spot = exp(-dot(vQ - vec2(-.46, .52), vQ - vec2(-.46, .52)) * 30.);
+    vec3 g = tint * (.05 + .5 * edge * edge) + vec3(1.) * (.42 * spot + .3 * smoothstep(.93, .99, d)) + tint * .14 * exp(-dot(vQ - vec2(.3, -.4), vQ - vec2(.3, -.4)) * 6.);
+    float ga = .10 + .5 * edge * edge + .4 * spot;
+    vec3 c = mix(plainC, g, lod) * (1. + vI.w);
+    float a = mix(1., ga, lod) * inside;
+    o = vec4(halo * (1. - inside) + c * inside * mix(1., 1., lod), a);
+    return;
+  }
+  vec3 col = plainC, edgeC = vec3(1.);
+  if (lod > 0.) {
+   if (storm) {
+    const vec3 top = vec3(.07, .09, .21), bot = vec3(.33, .31, .47), lit0 = vec3(.56, .58, .74), shd = vec3(.10, .11, .22), mistC = vec3(.46, .47, .63), hA = vec3(1., .33, .50), hB = vec3(1., .74, .40);
+    vec3 lit = lit0 + vec3(.44, .47, .52) * fl;
+    // the glass bends the sky a little toward the rim
+    vec2 q = vQ * (1. + .28 * smoothstep(.62, 1., d));
+    // the wind: everything falls aslant, and it comes in gusts
+    float gust = .5 + .5 * sin(uT * .37) * sin(uT * .23 + 1.3);
+    float ang = .30 + .13 * gust, ca = cos(ang), sa = sin(ang);
+    vec2 qs = vec2(ca * q.x - sa * q.y, sa * q.x + ca * q.y);
+    vec2 w = vec2(uT * (.085 + .02 * gust) + 2.2 * sin(uT * .05), uT * .006);
+    col = mix(bot, top, smoothstep(-.6, .62, q.y + .08 * q.x));
+    col += vec3(.38, .40, .54) * fl * (.5 + .7 * exp(-abs(q.x - uFlash.y) * 5.));
+    gTrail = .34;
+    vec4 r = rain(qs + 7., .045, .11, seed, .0, px, mix(hA, bot, .4), mix(hB, bot, .4), .62);
+    col = col * (1. - r.a * .8) + r.rgb * .8;
+    vec4 c = cloud(q, 10.5, w * 3. + 11., .42 + .10 * q.y, lit * .82, shd, 0.);
+    col = col * (1. - c.a) + c.rgb;
+    // the bolt, between the far cloud and the near
+    if (fl > 0.) {
+      float fs = uFlash.z, yy = .62 - q.y;
+      float xb = uFlash.y + (fbm3(vec2(q.y * 8. + fs * 13., fs * 5.)) - .44) * .30 * yy + (nz(vec2(q.y * 46., fs * 9.)) - .5) * .022;
+      float yEnd = -.34 + .3 * hash1(fs * 3.3);
+      float db = abs(q.x - xb), on = smoothstep(yEnd, yEnd + .03, q.y);
+      float yF = .1 + .2 * hash1(fs * 7.7), side = hash1(fs * 1.9) < .5 ? -1. : 1.;
+      float xf = uFlash.y + (fbm3(vec2(yF * 8. + fs * 13., fs * 5.)) - .44) * .30 * (.62 - yF) + side * (yF - q.y) * .55 + (nz(vec2(q.y * 60., fs * 4.)) - .5) * .03;
+      float df = abs(q.x - xf), onF = smoothstep(yF - .24, yF - .2, q.y) * step(q.y, yF);
+      float wd = max(.0022, 1.3 / px);
+      float bolt = on * (smoothstep(wd, 0., db) + .5 * exp(-db * 70.)) + onF * (.7 * smoothstep(wd * .7, 0., df) + .25 * exp(-df * 90.));
+      col += vec3(.86, .88, 1.) * bolt * min(1., fl * 1.5);
+    }
+    r = rain(qs + 3., .075, .19, seed + 1., .0, px, hA, hB, .64);
+    col = col * (1. - r.a) + r.rgb;
+    c = cloud(q, 7.4, w * 4.4 + 53., .45 + .16 * q.y, lit * .92, mix(shd, lit0, .12), 0.);
+    col = col * (1. - c.a * .9) + c.rgb * .9;
+    c = cloud(q, 5.2, w * 6.4 + 31., .47 + .2 * q.y, lit, mix(shd, lit0, .22), 1.1);
+    col = col * (1. - c.a * .9) + c.rgb * .9;
+    float mn = fbm3(q * vec2(3.2, 7.5) + vec2(uT * .5, uT * .04)), veil = smoothstep(.36, .8, mn);
+    col = mix(col, mistC + vec3(.3) * fl, veil * .34);
+    // the rain itself: fine streaks, two depths
+    float zoomIn = smoothstep(120., 500., px);
+    float st = smoothstep(.70, .98, nz(vec2(qs.x * 150., qs.y * 5. + uT * 34.))) * .20 + smoothstep(.74, .98, nz(vec2(qs.x * 80. + 40., qs.y * 3. + uT * 23.))) * .16;
+    col += vec3(.70, .74, .95) * st * zoomIn * (.85 + .8 * fl);
+    r = rain(qs + 1., .12, .30, seed + 2., .004, px, hA, hB, .6);
+    col = col * (1. - r.a) + r.rgb;
+    float bank = smoothstep(-.16, -.62, q.y + .26 * (mn - .5));
+    col = mix(col, mistC + vec3(.25) * fl, bank * .8);
+    r = rain(qs, .21, .52, seed + 3., .03, px, mix(hA, vec3(1.), .12), mix(hB, vec3(1.), .12), .5);
+    col = col * (1. - r.a * .8) + r.rgb * .8;
+    edgeC = mix(lit, vec3(1.), .4);
+   } else if (vI.z < 3.5) {
+    const vec3 top = vec3(.22, .40, .76), mid = vec3(.58, .72, .93), hor = vec3(1., .82, .60), hA = vec3(1., .34, .52), hB = vec3(1., .66, .26);
+    vec2 q = vQ * (1. + .28 * smoothstep(.62, 1., d));
+    const vec2 sunP = vec2(-.085, -.2);
+    col = mix(mix(hor, mid, smoothstep(-.36, .0, q.y)), top, smoothstep(.0, .62, q.y));
+    // the sun, low, and its rays through the wet air
+    vec2 sv = q - sunP; float sd = length(sv), an = atan(sv.y, sv.x);
+    float rays = nz(vec2(an * 9. + uT * .04, 1.5)) * .6 + nz(vec2(an * 23. - uT * .06, 7.5)) * .4;
+    float near = exp(-sd * 3.);
+    col += vec3(1., .80, .52) * (near * .30 + exp(-sd * 9.) * .34) * (.6 + .9 * rays * smoothstep(.0, .22, sd));
+    col = mix(col, vec3(1., .99, .93), smoothstep(.046 + aa, .046 - aa, sd));
+    col += vec3(1., .9, .7) * exp(-max(sd - .046, 0.) * 40.) * .35;
+    // the rainbow: one leg of it, rising out of the mist on the far side from the sun
+    float rd = (length(q - vec2(.47, -.48)) - .56) / .058 + .5;
+    if (rd > 0. && rd < 1.) {
+      float hue = (1. - rd) * .8;
+      vec3 rb = clamp(abs(mod(hue * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
+      col += (rb - .28) * smoothstep(0., .22, rd) * smoothstep(1., .78, rd) * .5 * smoothstep(-.42, -.16, q.y) * smoothstep(.62, .3, q.y);
+    }
+    // far hills, pale in the haze
+    float h1 = -.375 + .06 * fbm3(vec2(q.x * 2.6 + 4., 2.)), h2 = -.45 + .07 * fbm3(vec2(q.x * 3.4 + 9., 6.));
+    col = mix(col, vec3(.56, .64, .68) + vec3(.3, .2, .06) * near, smoothstep(h1 + aa, h1 - aa, q.y) * .8);
+    col = mix(col, mix(vec3(.30, .50, .40), vec3(.20, .36, .34), smoothstep(h2, h2 - .5, q.y)) + vec3(.34, .24, .06) * near, smoothstep(h2 + aa, h2 - aa, q.y) * .92);
+    float sky = smoothstep(h1 - .01, h1 + .07, q.y);   // cloud keeps to the sky
+    gTrail = 0.;
+    vec4 r = rain(q + 7., .05, -.022, seed, .0, px, mix(hA, mid, .35), mix(hB, mid, .35), .34);
+    col = col * (1. - r.a * .8) + r.rgb * .8;
+    // white cloud, gold where it faces the sun
+    vec3 lit = mix(vec3(1., .95, .9), vec3(1., .84, .58), near), shd = mix(vec3(.60, .60, .78), vec3(.86, .62, .56), near);
+    vec2 w = vec2(uT * .012, uT * .002);
+    vec4 c = cloud(q, 10.5, w * 3. + 11., .56 + .06 * q.y, lit, shd, 0.);
+    c *= sky; col = col * (1. - c.a * .9) + c.rgb * .9;
+    r = rain(q + 3., .085, -.038, seed + 1., .0, px, hA, hB, .34);
+    col = col * (1. - r.a) + r.rgb;
+    c = cloud(q, 6.2, w * 4.4 + 53., .58 + .05 * q.y, lit, shd, 0.);
+    c *= sky; col = col * (1. - c.a * .92) + c.rgb * .92;
+    // the last of the storm, leaving toward its own bead
+    float dk = dot(q, uSide);
+    c = cloud(q, 5.2, -uSide * uT * .03 + 31., mix(.9, .30, smoothstep(.02, .6, dk)), mix(vec3(.62, .62, .76), lit, .25), vec3(.17, .18, .31), 1.1);
+    c *= sky; col = col * (1. - c.a * .95) + c.rgb * .95;
+    // mist lifting off the ground
+    float mn = fbm3(q * vec2(3., 6.) + vec2(uT * .03, -uT * .085));
+    vec3 mistC = mix(vec3(.90, .86, .95), vec3(1., .84, .66), near);
+    col = mix(col, mistC, smoothstep(.46, .86, mn) * smoothstep(.2, -.4, q.y) * .42);
+    r = rain(q + 1., .14, -.058, seed + 2., .004, px, hA, hB, .32);
+    col = col * (1. - r.a) + r.rgb;
+    col = mix(col, mistC, smoothstep(-.3, -.6, q.y + .3 * (mn - .5)) * .5 * smoothstep(-1., -.6, q.y));
+    // drops still hanging in the air, catching the light
+    float zoomIn = smoothstep(120., 500., px);
+    if (zoomIn > 0.) {
+      vec2 gu = q / .034 + vec2(0., uT * .09), gi = floor(gu);
+      vec3 gr = hash3(gi + 91.);
+      vec2 gf = fract(gu) - .5 - (gr.yz - .5) * .6;
+      float tw = pow(max(0., sin(uT * (1.2 + 2.6 * gr.y) + gr.z * 40.)), 10.);
+      col += vec3(1., .96, .86) * step(gr.x, .2) * tw * exp(-dot(gf, gf) * 420.) * zoomIn;
+    }
+    r = rain(q, .24, -.085, seed + 3., .03, px, mix(hA, vec3(1.), .12), mix(hB, vec3(1.), .12), .26);
+    col = col * (1. - r.a * .8) + r.rgb * .8;
+    edgeC = vec3(1., .96, .88);
+   } else if (noon) {
+    const float hor = HOR;
+    vec2 q = vQ * (1. + .28 * smoothstep(.62, 1., d));
+    float L = (YTOP + .05) * climb();
+    q.y += L;                            // the eye goes up with the heart
+    col = mix(vec3(.68, .86, .98), vec3(.12, .39, .86), smoothstep(hor, .78, q.y));
+    // above the sky: the dark, its stars, and the moon waiting
+    float space = smoothstep(.9, 2.5, q.y);
+    if (space > 0.) {
+      vec3 dark = vec3(.015, .02, .06) + vec3(.10, .05, .16) * smoothstep(.35, .8, fbm3(q * 1.3 + 4.)) * .5;
+      col = mix(col, dark, space);
+      vec2 su = q * 36., si = floor(su); vec3 sr = hash3(si + 3.);
+      vec2 sf = fract(su) - .5 - (sr.yz - .5) * .7;
+      col += vec3(1., .96, .9) * step(sr.x, .4) * exp(-dot(sf, sf) * mix(70., 300., sr.y)) * (.55 + .45 * sin(uT * (1. + 3. * sr.z) + sr.x * 50.)) * smoothstep(1.3, 2.6, q.y);
+      // a deeper field of stars that passes more slowly, and now and then one that falls
+      su = vec2(q.x, q.y - L * .45) * 64.; si = floor(su); sr = hash3(si + 11.);
+      sf = fract(su) - .5 - (sr.yz - .5) * .7;
+      col += vec3(.85, .9, 1.) * step(sr.x, .5) * exp(-dot(sf, sf) * 240.) * (.35 + .25 * sin(uT * (1. + 2. * sr.z) + sr.y * 50.)) * smoothstep(1.3, 2.6, q.y);
+      float fsl = floor(uT / 4.7), ft = uT - fsl * 4.7;
+      if (ft < 1.1) {
+        vec3 fr = hash3(vec2(fsl, 3.));
+        vec2 fa = vec2((fr.x - .3) * .7, .18 + fr.y * .3) + vec2(-.62, -.34) * ft * .8, fd = normalize(vec2(.62, .34));
+        vec2 fq = vec2(q.x, q.y - L) - fa; float al2 = dot(fq, fd), pe = length(fq - fd * clamp(al2, 0., .16));
+        col += vec3(1., .95, .85) * exp(-pe * 420.) * smoothstep(.16, 0., al2) * step(0., al2) * sin(ft / 1.1 * 3.1416) * .9 * space;
+      }
+      float big = smoothstep(23.4, 26.6, uS);
+      vec2 ml = q - vec2(CB.x, YTOP + BIG * .55);
+      float md = length(ml);
+      col += mix(vec3(.75, .82, 1.), vec3(1., .80, .45), big) * (exp(-md * 3.2) * .30 + exp(-md * 9.) * .25);
+      vec3 mc = vec3(.93, .93, .88) * (.80 + .22 * fbm3(ml * 9. + 2.)) * (1.05 - .5 * smoothstep(.0, .17, length(ml - vec2(-.05, .05))));
+      mc *= 1. - .16 * smoothstep(.040, .026, length(ml - vec2(.06, -.04))) - .13 * smoothstep(.055, .038, length(ml - vec2(-.075, -.06))) - .11 * smoothstep(.028, .016, length(ml - vec2(.02, .085))) - .09 * smoothstep(.02, .01, length(ml - vec2(-.03, .03)));
+      // where the heart touches it, the gold spreads
+      float gs = smoothstep(0., .07, (uS - 22.4) * .13 - length(ml - vec2(0., -.165)));
+      mc = mix(mc, vec3(1., .80, .36) * (.85 + .25 * fbm3(ml * 9. + 2.)), gs);
+      col = mix(col, mc, smoothstep(.165 + aa, .165 - aa, md) * (1. - big));
+    }
+    vec4 f = vec4(0.), r = vec4(0.);
+    float late = smoothstep(11., 15.5, uS);
+    gTrail = 0.;
+    if (q.y < 1.9) {
+    // the sun, high
+    const vec2 sunP = vec2(.085, .40);
+    float sd = length(q - sunP);
+    col += vec3(1., .95, .8) * (exp(-sd * 5.) * .30 + exp(-sd * 24.) * .6);
+    col = mix(col, vec3(1.), smoothstep(.028 + aa, .028 - aa, sd));
+    // a few small white clouds
+    vec2 w = vec2(uT * .016, 0.);
+    float sky = smoothstep(hor + .03, hor + .13, q.y) * (1. - smoothstep(1., 1.8, q.y));
+    vec4 c = vec4(0.);
+    if (sky > 0.) {
+      c = cloud(q, 9., w * 3. + 5., .60, vec3(1.), vec3(.70, .78, .93), 0.);
+      c *= sky; col = col * (1. - c.a) + c.rgb;
+      c = cloud(q, 5.4, w * 5. + 40., .63, vec3(1.), vec3(.72, .80, .94), 0.);
+      c *= sky; col = col * (1. - c.a) + c.rgb;
+    }
+    // far hills, then a line of trees
+    float h1 = hor + .05 + .06 * fbm3(vec2(q.x * 2.2 + 1., 3.));
+    col = mix(col, vec3(.46, .64, .74), smoothstep(h1 + aa, h1 - aa, q.y) * .88);
+    float h2 = hor + .010 + .03 * fbm3(vec2(q.x * 5. + 7., 1.)) + .009 * nz(vec2(q.x * 70., 2.));
+    col = mix(col, vec3(.20, .44, .32), smoothstep(h2 + aa, h2 - aa, q.y));
+    // the field, running away to the horizon, the breeze moving over it
+    if (q.y < hor + .01) {
+      float dp = max(hor - q.y, 0.), z = 1. / (dp + .03);
+      vec2 g = vec2(q.x * z, z);
+      float pat = fbm3(g * vec2(.6, .25) + vec2(uT * .02, 0.));
+      vec3 gc = mix(vec3(.52, .74, .36), vec3(.16, .46, .19), smoothstep(0., .5, dp));
+      gc *= .80 + .38 * pat;
+      gc += vec3(.06, .07, .02) * sin(g.x * 1.2 - uT * .6 + pat * 5.);
+      // the stream the rain left, bright with the sky
+      float xs = strX(dp), ws = strW(dp), across = (q.x - xs) / ws, soft = max(aa, .0015) / ws;
+      float st = smoothstep(1. + soft, 1. - soft, abs(across));
+      float front = pow(clamp((uS - 2.) / 8., 0., 1.), 1.6), wet = smoothstep(front, front - .02, dp) * step(.0001, front);
+      float gold = clamp((uS - 10.6) * .3 - abs(dp - .37) * 1.3, 0., 1.);   // the chosen one gives its gold back to the water
+      // before the water: a dry bed; after it: greener wherever it reaches
+      gc = mix(gc * vec3(1.04, .94, .80), gc, wet * .0 + smoothstep(0., 3., uS - reach(dp) - max(abs(across) - 1., 0.) * ws * 10.));
+      gc = mix(gc, vec3(.62, .57, .40) * (.8 + .3 * pat), st * (1. - wet) * .9);
+      gc = mix(gc, gc * vec3(.86, 1.12, .84) + vec3(.02, .05, .0), exp(-max(abs(across) - 1., 0.) * ws * 26.) * .8 * wet);
+      vec3 wc = mix(vec3(.72, .90, 1.), vec3(.20, .50, .88), smoothstep(0., .42, dp));
+      float along = dp * 60. - uT * .9;
+      wc *= .90 + .16 * fbm3(vec2(across * 1.6, along));                        // the water moving, slow and even
+      wc = mix(wc, vec3(.10, .34, .46), smoothstep(.55, 1., abs(across)) * .5);   // deeper under the banks
+      float gl = smoothstep(.60, .86, nz(vec2(across * 5. + 20., along * 2.4))) * smoothstep(.2, .7, nz(vec2(across * 2., along * .7 + 9.)));
+      wc = mix(wc, wc * vec3(1.08, .98, .78) + vec3(.16, .10, .0), gold * .55);
+      wc += mix(vec3(1., .98, .9), vec3(1., .80, .36), gold) * gl * (.55 + .5 * gold) * (1. - smoothstep(.5, 1., abs(across))) * smoothstep(60., 300., px);
+      // small rose hearts riding the water down
+      float fs = dp * 16. - uT * .32; vec3 fr = hash3(vec2(floor(fs), 5.));
+      float fh = smoothstep(.07, -.07, hd(vec2((across - (fr.y - .5) * 1.0) / .40, -(fract(fs) - .5) * 2.6))) * step(fr.x, .65) * smoothstep(5., 14., px * ws);
+      wc = mix(wc, vec3(1., .46, .62) + vec3(.3) * smoothstep(.2, -.5, across - (fr.y - .5)), fh * .92);
+      gc = mix(gc, wc, st * wet);
+      gc += vec3(1., .72, .82) * st * exp(-abs(dp - front) * 60.) * .7 * step(.0001, front) * step(front, .999);   // the head of the water, rose
+      col = mix(col, gc, smoothstep(hor + .004, hor - .004, q.y));
+    }
+    // the flowers are hearts on stems, small far off, tall up close
+    f = flower(q, 0., .034, seed, px, hor - .035, hor - .17, .55, .35);
+    col = col * (1. - f.a) + f.rgb;
+    f = flower(q, 3.3, .058, seed + 1., px, hor - .10, hor - .32, .5, .18);
+    col = col * (1. - f.a) + f.rgb;
+    }
+    // petals the breeze has lifted, drifting across
+    r = rain(q + vec2(-uT * .03, 7.), .052, .006, seed, .0, px, vec3(1., .46, .60), vec3(1., .78, .40), .2);
+    r *= late; col = col * (1. - r.a * .9) + r.rgb * .9;
+    if (q.y < 1.4) {
+    f = flower(q, 6.1, .10, seed + 2., px, hor - .20, hor - .56, .5, .06);
+    col = col * (1. - f.a) + f.rgb;
+    f = bfly(q, .34, seed, px) * late * (1. - smoothstep(.8, 1.4, q.y));
+    col = col * (1. - f.a) + f.rgb;
+    }
+    // motes of pollen in the sunlight
+    if (q.y < 1.2) {
+      vec2 mu = q / .06 + vec2(uT * .05, -uT * .03), mi = floor(mu); vec3 mr = hash3(mi + 19.);
+      vec2 mf = fract(mu) - .5 - (mr.yz - .5) * .6 - .08 * vec2(sin(uT * .6 + mr.x * 30.), cos(uT * .5 + mr.y * 30.));
+      col += vec3(1., .95, .7) * step(mr.x, .45) * exp(-dot(mf, mf) * 900.) * .7 * smoothstep(120., 400., px) * (.5 + .5 * sin(uT * (.8 + mr.z) + mr.x * 40.)) * (1. - smoothstep(.8, 1.2, q.y));
+    }
+    // المصطفى: of all the hearts in the field, the one that was chosen, standing where the spring bends
+    f = chosen(q, px);
+    col = col * (1. - f.a) + f.rgb;
+    r = rain(q + vec2(-uT * .055, 2.), .095, .01, seed + 1., .004, px, vec3(1., .40, .56), vec3(1., .74, .34), .2);
+    r *= late; col = col * (1. - r.a) + r.rgb;
+    // the grass nearest the eye, leaning with the breeze
+    if (q.y < -.38) {
+      float bx = q.x * 85. + 2.2 * sin(uT * .9 + q.x * 7.) * (q.y + .62) * 5.;
+      float bh = -.60 + .17 * nz(vec2(bx, 3.)) + .04 * nz(vec2(bx * .31, 8.));
+      vec3 bc = mix(vec3(.10, .34, .13), vec3(.36, .64, .26), smoothstep(-.62, -.42, q.y)) * (.8 + .4 * nz(vec2(bx * 2., 5.)));
+      col = mix(col, bc, smoothstep(bh + .012 + aa * 2., bh - .012, q.y));
+    }
+    if (q.y < .2) {
+    f = flower(q, 9.7, .17, seed + 3., px, hor - .36, -2., .5, 0.);
+    col = col * (1. - f.a) + f.rgb;
+    }
+    edgeC = vec3(.96, 1., .92);
+   } else if (tide) {
+    vec2 q = vQ * (1. + .28 * smoothstep(.62, 1., d));
+    float hz = seaTop(q.x), dp = hz - q.y, mt = uW - 19., meet = smoothstep(0., 5., mt), up = q5((uW - 12.) / 10.), dawn = q5((uW - 26.5) / 9.);
+    vec2 ml = q - MO; float md = length(ml), hf = 0.;
+    const vec3 gold = vec3(1., .78, .40), rose = vec3(1., .42, .62);
+    gTrail = 0.;
+    if (dp < .02) {
+      // the night sky
+      col = mix(vec3(.040, .060, .20), vec3(.006, .010, .055), smoothstep(-.2, .7, q.y));
+      col += vec3(.07, .05, .20) * smoothstep(.42, .85, fbm3(q * 1.6 + 4.)) * .35;
+      // and together they bring the morning: gold and rose are the colours of the dawn
+      if (dawn > 0.) {
+        float hh = q.y + .105;
+        vec3 dsk = mix(mix(vec3(1., .68, .44), vec3(.92, .44, .56), smoothstep(0., .30, hh)), vec3(.21, .22, .50), smoothstep(.18, .95, hh));
+        col = mix(col, dsk, dawn);
+      }
+      float away = smoothstep(.10, .30, md) * (1. - dawn * .93);
+      vec2 su = q * 36., si = floor(su); vec3 sr = hash3(si + 3.);
+      vec2 sf = fract(su) - .5 - (sr.yz - .5) * .7;
+      col += vec3(1., .96, .9) * step(sr.x, .4) * exp(-dot(sf, sf) * mix(70., 300., sr.y)) * (.55 + .45 * sin(uT * (1. + 3. * sr.z) + sr.x * 50.)) * away;
+      su = q * 64. + 7.; si = floor(su); sr = hash3(si + 11.);
+      sf = fract(su) - .5 - (sr.yz - .5) * .7;
+      col += vec3(.85, .9, 1.) * step(sr.x, .5) * exp(-dot(sf, sf) * 240.) * (.35 + .25 * sin(uT * (1. + 2. * sr.z) + sr.y * 50.)) * away;
+      float fsl = floor(uT / 5.3), ft = uT - fsl * 5.3;
+      if (ft < 1.1) {
+        vec3 fr = hash3(vec2(fsl, 3.));
+        vec2 fa = vec2((fr.x - .3) * .6, .26 + fr.y * .2) + vec2(-.62, -.34) * ft * .5, fd = normalize(vec2(.62, .34));
+        vec2 fq = q - fa; float al2 = dot(fq, fd), pe = length(fq - fd * clamp(al2, 0., .12));
+        col += vec3(1., .95, .85) * exp(-pe * 420.) * smoothstep(.12, 0., al2) * step(0., al2) * sin(ft / 1.1 * 3.1416) * .9;
+      }
+      // the heart's light in the air, and, once they have met, the sea's light under it
+      float an = atan(ml.y, ml.x), rays = .5 + .5 * sin(an * 9. + uT * .25) * sin(an * 5. - uT * .17);
+      col += vec3(1., .70, .34) * (exp(-md * 4.2) * .15 + exp(-md * 11.) * .30 + rays * exp(-md * 6.) * .12 * smoothstep(.08, .2, md) * (1. + 1.5 * dawn)) * (1. + .35 * meet + .2 * dawn);
+      col += vec3(1., .84, .60) * exp(-md * 2.6) * .12 * dawn;
+      col += mix(vec3(.46, .13, .30), vec3(.55, .28, .16), exp(-abs(q.x) * 3.)) * meet * exp(-max(-dp, 0.) * 10.) * .42;
+      col += vec3(1., .62, .76) * up * (1. - meet) * exp(-max(-dp, 0.) * 30.) * exp(-q.x * q.x * 30.) * .28;
+      if (dawn > 0.) {
+        // long thin clouds, lit from below
+        float band = smoothstep(.0, .10, q.y + .08) * smoothstep(.75, .25, q.y) * smoothstep(.14, .30, md) * dawn;
+        if (band > 0.) {
+          vec4 c = cloud(q * vec2(.55, 1.9), 6.5, vec2(uT * .008, 0.) + 23., .60, vec3(1., .84, .70), vec3(.62, .34, .52), 0.);
+          c *= band * .9; col = col * (1. - c.a) + c.rgb;
+        }
+      }
+    }
+    if (md < .2) {
+      vec2 hl = ml;
+      if (dp > 0.) hl.x += .003 * sin(q.y * 170. - uT * 3.) * smoothstep(0., .01, dp);   // what is under the water wavers
+      vec4 mh = moonH(hl, px);
+      col = col * (1. - mh.a) + mh.rgb; hf = mh.a;
+    }
+    if (dp < .02 && meet > 0.) {
+      // small hearts let go by the lit sea, going up
+      float lift = meet * smoothstep(.75, .05, -dp) * smoothstep(.0, .03, -dp);
+      vec4 r = rain(q + 7., .05, -.016, seed, .0, px, mix(rose, vec3(.2, .1, .3), .3), mix(gold, vec3(.2, .1, .3), .3), .26);
+      r *= lift; col = col * (1. - r.a * .85) + r.rgb * .85;
+      r = rain(q + 3., .085, -.026, seed + 1., .0, px, rose, gold, .24);
+      r *= lift; col = col * (1. - r.a) + r.rgb;
+    }
+    if (dp > -aa) {
+      float z = 1. / (dp + .03), u = (q.x - MO.x) * z, lg = log(dp + .03);
+      vec3 sc = mix(vec3(.05, .075, .19), vec3(.012, .022, .07), smoothstep(0., .5, dp));
+      float rip = fbm3(vec2(u * 1.2, z * 1.6 - uT * .35));
+      sc *= .78 + .5 * rip;
+      sc += vec3(.10, .13, .26) * smoothstep(.62, .9, nz(vec2(u * 5., z * 9. - uT * .9))) * .45 * exp(-dp * 2.);
+      // the light that goes out over the water from where they touch
+      float rr = length(vec2(q.x - MO.x, dp * 1.5)), spread = max(mt, 0.) * .24;
+      float lit = smoothstep(spread, spread - .3, rr) * step(0., mt);
+      // his path of gold, unrolling from the far edge of the sea toward us
+      float front = q5((uW - 2.5) / 5.5) * 1.7, pw = .012 + dp * (.20 + .16 * lit), ax = (q.x - MO.x) / pw;
+      float pm = exp(-ax * ax * 1.2) * smoothstep(front, front - .14, dp);
+      float gl = smoothstep(.45, .95, sin(lg * 105. + nz(vec2(u * 5. + 3., lg * 9. - uT * .25)) * 10. - uT * 1.7)) * smoothstep(.34, .66, nz(vec2(u * 9., lg * 15. + uT * .45)));
+      sc += gold * pm * (gl * 1.25 * (.45 + .55 * exp(-dp * 2.2)) + exp(-ax * ax * 6.) * .20 + .06) * (1. + .3 * lit);
+      sc += vec3(1., .9, .62) * exp(-abs(dp - front) * 34.) * exp(-ax * ax * 1.6) * .8 * step(front, 1.69) * step(.001, front);
+      // the heart itself, mirrored and broken by the ripples
+      vec2 rl = vec2(q.x - MO.x + .010 * sin(z * 3. - uT * 2.) * (.3 + dp * 4.), hz + dp - MO.y);
+      float rf = smoothstep(.22 + dp * 3., -.22 - dp * 3., hd(rl / MSZ * 1.25)) * (.55 + .45 * sin(lg * 34. + uT * 2.6));
+      sc += gold * rf * .55 * exp(-dp * 5.);
+      // her waves: they wake near us and run out to the heart, one after another, small hearts riding them
+      float edge = mix(.95, -.06, q5((uW - 7.) / 6.));
+      float wm = smoothstep(edge, edge + .14, dp) * step(7., uW);
+      float wA = q.x * 17. + lg * 4. + uT * .5, wB = q.x * 31. - lg * 2. - uT * .8;
+      float s = lg * 2. + uT * .22 + .26 * (fbm3(vec2(q.x * 4.5, lg * 1.3 + uT * .06)) - .5) + .07 * sin(wA) + .04 * sin(wB);
+      // how u and s change across the picture, to set each small heart upright on its wave
+      float hzx = -7.6 * q.x * up * exp(-q.x * q.x * 19.), lx = hzx * z;
+      vec4 jc = vec4(z - (q.x - MO.x) * z * lx, (q.x - MO.x) * z * z,
+        2. * lx + .07 * cos(wA) * (17. + 4. * lx) + .04 * cos(wB) * (31. - 2. * lx), -z * (2. + .28 * cos(wA) - .08 * cos(wB)));
+      if (wm > 0.) {
+        float ci = floor(s + .5), sf = s - ci;
+        float turn = step(.5, fract(ci * .5)) * lit;                       // after they meet, every second wave is gold
+        vec3 wc = mix(rose, gold, turn);
+        float brk = smoothstep(.22, .62, nz(vec2(q.x * 7. + ci * 3.1, uT * .16 + ci * 7.3)));
+        float line = exp(-sf * sf * 190.) * (.25 + .95 * brk) + exp(-sf * sf * 16.) * .16;
+        float tail = smoothstep(.46, 0., sf) * step(0., sf);
+        sc += mix(wc, vec3(1., .92, .92), .35 * exp(-sf * sf * 700.) * brk) * (line * .85 + tail * tail * .20) * wm * (.8 + .35 * lit);
+        sc *= 1. - .25 * smoothstep(.0, -.2, sf) * smoothstep(-.4, -.2, sf) * wm;   // the hollow before each crest
+        float cu = u * 1.6 + ci * .37, hid = floor(cu), fx = cu - hid - .5;
+        vec3 hr = hash3(vec2(hid, ci) + seed);
+        float hs = .085 * mix(.7, 1.15, hr.z), hpx = px * hs * (dp + .03);
+        if (hr.x < .62 && hpx > 2.2) {
+          vec2 off = vec2(fx - (hr.y - .5) * .45, sf + hs * 1.1), ja = jc.xy * 1.6;
+          float det = ja.x * jc.w - ja.y * jc.z; det = abs(det) < 1e-6 ? -1e-6 : det;
+          vec2 hp = vec2(off.x * jc.w - ja.y * off.y, ja.x * off.y - off.x * jc.z) / det / (hs * (dp + .03));
+          float tl = .28 * sin(uT * 1.3 + hr.y * 40.), ha = 1.5 / hpx;
+          hp = vec2(cos(tl) * hp.x - sin(tl) * hp.y, sin(tl) * hp.x + cos(tl) * hp.y);
+          float hh = hd(hp * 1.25), hfill = smoothstep(ha, -ha, hh) * smoothstep(2.2, 4.5, hpx);
+          vec3 hc = mix(vec3(1., .46, .64), vec3(1., .80, .44), step(.5, hr.z) * lit);
+          hc += vec3(.45) * smoothstep(.5, .0, length(hp - vec2(-.3, .35))) + vec3(.2, .08, .1) * hp.y;
+          sc += wc * exp(-dot(hp, hp) * 1.4) * .22 * wm;
+          sc = mix(sc, hc, hfill * wm);
+        }
+      }
+      // where the water has climbed toward him its edge is bright
+      sc += mix(vec3(1., .64, .78), vec3(1., .86, .66), meet) * exp(-dp * 70.) * up * exp(-q.x * q.x * 9.) * .7;
+      // the meeting: gold and rose run together and the whole sea is alight
+      if (mt > 0.) {
+        sc = mix(sc, sc * 1.15 + mix(vec3(.22, .05, .16), vec3(.24, .12, .04), .5 + .5 * sin(lg * 5. - uT * .4)) * (.4 + rip), lit);
+        vec2 ku = vec2(u * 8., lg * 11. + uT * .06), ki = floor(ku); vec3 kr = hash3(ki + 41.);
+        vec2 kf = fract(ku) - .5 - (kr.yz - .5) * .6;
+        sc += mix(gold, vec3(1., .6, .74), step(.5, kr.y)) * step(kr.x, .5) * exp(-dot(kf, kf) * 60.) * pow(max(0., sin(uT * (1.5 + 2.5 * kr.z) + kr.x * 40.)), 6.) * 1.3 * lit;
+        sc += vec3(1., .88, .74) * exp(-pow((rr - spread) * 13., 2.)) * exp(-mt * .3) * .85;
+        sc += vec3(1., .9, .7) * exp(-rr * rr * 260.) * exp(-mt * .5) * 1.2;
+      }
+      if (dawn > 0.) {
+        vec3 dr = mix(vec3(.50, .24, .40), vec3(1., .66, .46), exp(-dp * 3.5) * (.55 + .45 * exp(-q.x * q.x * 6.)));
+        sc = mix(sc, sc * .55 + dr * (.55 + .6 * rip), dawn * .8);
+      }
+      col = mix(col, sc, smoothstep(-aa, aa, dp) * (1. - .5 * hf * smoothstep(.05, .0, dp)));
+    }
+    if (meet > 0.) {
+      vec4 r = rain(q + vec2(0., 1.), .15, -.036, seed + 2., .005, px, vec3(1., .46, .64), vec3(1., .80, .44), .2);
+      r *= meet * smoothstep(-.9, -.1, -dp + .0) ; col = col * (1. - r.a) + r.rgb;
+    }
+    edgeC = vec3(1., .92, .88);
+   } else {
+    vec2 q = vQ * (1. + .28 * smoothstep(.62, 1., d));
+    float th = uC.x, ecl = uC.y, dia = uC.z, tc = uC.w;
+    const vec3 gold = vec3(1., .70, .22), rose = vec3(1., .36, .60);
+    const vec2 CC = vec2(0., .02);
+    // deep space: its dark, its dust, its band of far stars
+    col = mix(vec3(.034, .020, .080), vec3(.005, .009, .040), smoothstep(-.6, .6, q.y));
+    float n2 = fbm3(q * 3.1 - vec2(uT * .006, 5.));
+    vec3 nb = textureLod(uNeb, q * vec2(1.2, .806) + .5 + vec2(uT * .0008, 0.), max(0., log2(941. / px))).rgb;
+    col += max(nb - .012, 0.) * (.62 + .25 * n2);
+    float bd = dot(q, vec2(.6, .8)) + .1;
+    col += vec3(.11, .10, .18) * exp(-bd * bd * 12.) * (.35 + n2);
+    float hush = 1. - .55 * exp(-dot(q - uSun.xy, q - uSun.xy) / (uSun.z * uSun.z) * .12) * (1. - ecl);   // his light hides the faint ones near him
+    vec2 su = q * 34., si = floor(su); vec3 sr = hash3(si + 3.);
+    vec2 sf = fract(su) - .5 - (sr.yz - .5) * .7;
+    float tw = .55 + .45 * sin(uT * (1. + 3. * sr.z) + sr.x * 50.);
+    col += mix(vec3(1., .86, .72), vec3(.78, .88, 1.), sr.z) * step(sr.x, .3) * (exp(-dot(sf, sf) * mix(70., 300., sr.y)) + .25 * step(sr.y, .12) * (exp(-abs(sf.x) * 60. - abs(sf.y) * 9.) + exp(-abs(sf.y) * 60. - abs(sf.x) * 9.))) * tw * hush * (1. + .5 * ecl);
+    su = q * 62. + 7.; si = floor(su); sr = hash3(si + 11.);
+    sf = fract(su) - .5 - (sr.yz - .5) * .7;
+    col += vec3(.85, .9, 1.) * step(sr.x, .5) * exp(-dot(sf, sf) * 240.) * (.35 + .25 * sin(uT * (1. + 2. * sr.z) + sr.y * 50.)) * hush * (.8 + .5 * ecl);
+    su = q * 120. + 3.; si = floor(su); sr = hash3(si + 23.);
+    sf = fract(su) - .5 - (sr.yz - .5) * .7;
+    col += vec3(.8, .85, 1.) * step(sr.x, .55) * exp(-dot(sf, sf) * 200.) * .22 * (.4 + exp(-bd * bd * 12.) * 1.6) * smoothstep(200., 600., px);
+    // now and then a comet
+    float fsl = floor(uT / 6.1), ft = uT - fsl * 6.1;
+    if (ft < 1.6) {
+      vec3 fr = hash3(vec2(fsl, 3.));
+      vec2 fd = normalize(vec2(.7, .3 + .3 * fr.z)), fa = vec2((fr.x - .2) * .5, (fr.y - .5) * .8) - fd * ft * .32;
+      vec2 fq = q - fa; float al2 = dot(fq, fd), pe = length(fq - fd * clamp(al2, 0., .2));
+      col += mix(vec3(.75, .9, 1.), vec3(1., .95, .85), smoothstep(.1, 0., al2)) * (exp(-pe * 380.) * smoothstep(.2, 0., al2) * step(0., al2) + exp(-dot(fq, fq) * 30000.) * 1.5) * sin(ft / 1.6 * 3.1416) * .9;
+    }
+    // the heart they draw: his half gold, hers rose, light running along it
+    vec2 hp = q / HSZ * 1.25;
+    float hdist = hd(hp) * HSZ / 1.25, tp = atan(abs(hp.x), -(hp.y + .12));
+    float drawn = smoothstep(th + .012, th - .05, tp) * step(.001, th);
+    if (drawn > 0.) {
+      vec3 tcx = mix(gold, rose, smoothstep(-.012, .012, q.x));
+      float ad = abs(hdist), run = .72 + .28 * sin(tp * 13. - uT * 2.2);
+      float pulse = 1. + .35 * ecl * (.5 + .5 * sin(uT * 1.9));
+      col += (mix(tcx, vec3(1.), .22) * exp(-ad * ad * 110000.) * 1.2 * run + tcx * tcx * exp(-ad * 70.) * .46 * smoothstep(.09, .03, ad)) * drawn * pulse;
+      vec2 ku = q * 85., ki = floor(ku); vec3 kr = hash3(ki + 61.);
+      vec2 kf = fract(ku) - .5 - (kr.yz - .5) * .6;
+      col += mix(tcx, vec3(1.), .5) * step(kr.x, .5) * exp(-dot(kf, kf) * 90.) * exp(-ad * 42.) * pow(max(0., sin(uT * (1.5 + 2.5 * kr.z) + kr.x * 40.)), 5.) * drawn;
+    }
+    float bt = tc - 5.2;      // where they first touch, a ring of light
+    if (bt > 0. && bt < 5.) { float tl = length(q - vec2(0., -.206)); col += vec3(1., .84, .80) * (exp(-pow((tl - bt * .11) * 38., 2.)) * exp(-bt * 1.1) * .8 + exp(-tl * tl * 700.) * exp(-bt * 1.6) * 1.2); }
+    // the worlds that gather round the two of them, each on its own path
+    float app = smoothstep(16.5, 22., tc);
+    vec4 front = vec4(0.);
+    if (app > 0.) for (int i = 0; i < 3; i++) {
+      vec3 pa = i == 0 ? vec3(.150, .052, .5) : i == 1 ? vec3(.245, .080, -.62) : vec3(.335, .118, .9);
+      vec3 pb = i == 0 ? vec3(.34, 1., .019) : i == 1 ? vec3(.21, 3.3, .027) : vec3(.13, 5.1, .021);   // speed, where it starts, size
+      float cs = cos(pa.z), sn = sin(pa.z); vec2 o = q - CC, e = vec2(cs * o.x + sn * o.y, -sn * o.x + cs * o.y);
+      float k = length(e / pa.xy);
+      col += vec3(.62, .66, 1.) * exp(-pow((k - 1.) * pa.y * 330., 2.)) * .20 * app * (1. - .7 * smoothstep(1.4, .9, length(o) / uSun.z));
+      float ph = uT * pb.x + pb.y; vec2 pe = pa.xy * vec2(cos(ph), sin(ph)), pp = CC + vec2(cs * pe.x - sn * pe.y, sn * pe.x + cs * pe.y);
+      float near = -sin(ph), pr = pb.z * (1. + .22 * near) * app;
+      vec2 l = q - pp;
+      if (length(l) < pr * 2.4) {
+        vec3 L = normalize(vec3((uSun.xy - pp) * 4., mix(.5, .22, ecl)));
+        vec4 w = orb(l, pr, float(i), L, px);
+        if (i == 1) {   // this one wears a ring of its own
+          vec2 rl = vec2(.94 * l.x + .34 * l.y, (-.34 * l.x + .94 * l.y) * 3.2) / pr; float rk = length(rl), ra = 1.3 / (px * pr);
+          float ring = smoothstep(1.35 - ra, 1.35 + ra, rk) * smoothstep(2.15 + ra, 2.15 - ra, rk) * (.55 + .45 * sin(rk * 26.)) * .8;
+          ring *= rl.y > 0. ? 1. - w.a : 1.;
+          w = vec4(w.rgb * (1. - ring) + vec3(1., .86, .66) * ring * (.35 + .65 * (1. - ecl)), max(w.a, ring));
+        }
+        if (near > 0.) front = front * (1. - w.a) + w; else col = col * (1. - w.a) + w.rgb;
+      }
+    }
+    // him: the sun, and the light round him that is seen best when she stands before him
+    vec2 sl = q - uSun.xy; float sd = length(sl), rs = uSun.z, so = max(sd - rs, 0.) / rs, an = atan(sl.y, sl.x);
+    vec2 dirv = sl / max(sd, 1e-4);
+    float st1 = pow(nz(dirv * 2.6 + vec2(3., uT * .05)), 2.) * (.35 + .65 * nz(dirv * 7. - vec2(1., uT * .04))) + .5 * pow(nz(dirv * 15. + vec2(uT * .03, 8.)), 3.);
+    vec3 corC = mix(vec3(1., .72, .32), vec3(1., .93, .84), ecl);
+    col += corC * ((exp(-so * 2.4) * .50 + exp(-so * .75) * .14) * (1. - .82 * ecl) + exp(-so * mix(1.7, .95, ecl)) * st1 * mix(.8, .30, ecl));
+    col += vec3(1., .5, .6) * exp(-so * 9.) * ecl * .5 * step(rs, sd);
+    if (ecl > 0.) {
+      const float CK = 2.651 * 1.03;   // how much wider the corona's picture is than the dark disc in its middle
+      float ca = uT * .012, cc = cos(ca), cn = sin(ca); vec2 cuv = vec2(cc * sl.x - cn * sl.y, cn * sl.x + cc * sl.y) / (rs * CK) * .5 + .5;
+      if (cuv.x > 0. && cuv.x < 1. && cuv.y > 0. && cuv.y < 1.) col += max(textureLod(uCor, cuv, max(0., log2(384. / (rs * CK * px)))).rgb - .025, 0.) * vec3(1., .95, .88) * ecl * ecl * 1.6;
+    }
+    float sm0 = smoothstep(rs + aa, rs - aa, sd);
+    if (sm0 > 0.) {
+      float limb = sqrt(max(0., 1. - sd * sd / (rs * rs)));
+      vec2 suv = sl / rs; suv += (vec2(nz(suv * 5. + vec2(uT * .12, 0.)), nz(suv * 5. + vec2(9., -uT * .10))) - .5) * .014;   // the surface is never still
+      vec3 sc = textureLod(uSunT, suv * .488 + .5, max(0., log2(256. / (rs * px)))).rgb;
+      sc = sc * (1.02 + .30 * limb) + vec3(1., .8, .4) * limb * limb * .08;
+      col = mix(col, sc, sm0);
+    }
+    col += vec3(1., .96, .88) * exp(-pow((sd - rs) / (rs * .03), 2.)) * (.45 * ecl + .5 * dia) * (1. - .5 * sm0);
+    // her: the moon, rose, lit by him, and dark when she stands in front
+    vec2 mv = q - uMoon.xy; float rm = uMoon.z, mdn = length(mv) / rm;
+    col += rose * exp(-max(mdn - 1., 0.) * 3.2) * .13 * (1. - ecl);
+    if (mdn < 1.1) {
+      float ma = 1.3 / (px * rm), m = smoothstep(1. + ma, 1. - ma, mdn);
+      vec3 n = vec3(mv / rm, sqrt(max(0., 1. - mdn * mdn)));
+      vec3 L = normalize(vec3((uSun.xy - uMoon.xy) * 8., mix(.6, -1., ecl)));
+      float lit = clamp(dot(n, L), 0., 1.);
+      vec3 mt = textureLod(uMoonT, mv / rm * .488 + .5, max(0., log2(256. / (rm * px)))).rgb * vec3(1.22, .84, 1.02);
+      vec3 mc = mt * mix(.56 + .80 * lit, .09 + .10 * lit, ecl) * 1.12;
+      mc += vec3(1., .45, .62) * pow(1. - n.z, 2.5) * .5 * ecl;
+      col = mix(col, mc, m);
+    }
+    col = col * (1. - front.a) + front.rgb;
+    // the jewel: one bead of his light past her edge, and the ring is whole
+    if (dia > 0.) {
+      vec2 bq = q - (uSun.xy + vec2(.7071) * rs * .985); float bl = length(bq);
+      vec2 br = vec2(bq.x + bq.y, bq.x - bq.y) * .7071;
+      float fl2 = exp(-bl * bl * 14000.) * 2.6 + exp(-bl * 46.) * .75 + (exp(-abs(br.x) * 1100. - abs(br.y) * 26.) + exp(-abs(br.y) * 1100. - abs(br.x) * 26.) + .6 * exp(-abs(bq.x) * 1300. - abs(bq.y) * 44.) + .6 * exp(-abs(bq.y) * 1300. - abs(bq.x) * 44.)) * (.85 + .15 * sin(uT * 3.1));
+      col += vec3(1., .97, .92) * fl2 * dia;
+    }
+    edgeC = vec3(.92, .90, 1.);
+   }
+    // the bead itself: darker toward the rim, a bright edge, a spot of light
+    float rim = smoothstep(.66, 1., d);
+    col *= 1. - .34 * rim * rim;
+    col += edgeC * (smoothstep(.92, .99, d) * .42 + .55 * exp(-dot(vQ - vec2(-.5, .56), vQ - vec2(-.5, .56)) * 34.) * smoothstep(.55, .75, d));
+    col = mix(plainC, col, lod);
+  }
+  col *= 1. + vI.w;
+  o = vec4(mix(halo, col, inside), inside);
+}`;
+  const VS_BG = `#version 300 es
+layout(location=0) in vec2 aQ; out vec2 vN;
+void main() { vN = aQ * 2.; gl_Position = vec4(aQ * 2., 0., 1.); }`;
+  const FS_BG = COMMON + `
+uniform sampler2D uH;
+uniform vec4 uCam; uniform vec4 uK;   // uK: pixels per unit, beat scale, how far out (0..1), light round the rim
+uniform vec3 uHome;
+in vec2 vN; out vec4 o;
+void main() {
+  vec2 p = uCam.xy + vN * uCam.zw;
+  float far = uK.z;
+  vec3 col = mix(vec3(.105, .05, .15), vec3(.022, .03, .10), smoothstep(-1., 1., vN.y));
+  float m = fbm(p * .85 + vec2(uT * .012, 4.)), m2 = fbm3(p * 2.3 - vec2(uT * .018, 3.));
+  col += (vec3(.30, .17, .38) * smoothstep(.36, .8, m) * .55 + vec3(.40, .20, .30) * smoothstep(.46, .86, m2) * .26) * mix(.35, 1., far);
+  vec2 hp = (p - vec2(0., ${HCY.toFixed(2)})) / uK.y + vec2(0., ${HCY.toFixed(2)});
+  vec4 hg = texture(uH, hp / 3.2 + .5);
+  col += vec3(1., .32, .5) * hg.r * (.2 + .06 * uK.w) * mix(.5, 1., far) + vec3(1., .6, .52) * hg.g * mix(.16, .62, far);
+  float px = uK.x, calm = far * (1. - .72 * hg.r) * (1. - .8 * min(1., hg.g * 1.6));
+  vec4 r;
+  if (far > 0.) {
+  r = rain(p + 9., .085, .03, 11., .0, px, vec3(.7, .26, .42), vec3(.74, .5, .36), .3);
+  col = col * (1. - r.a * .5 * calm) + r.rgb * .5 * calm;
+  r = rain(p + 5., .15, .055, 12., .0, px, vec3(.95, .36, .5), vec3(.98, .7, .42), .32);
+  col = col * (1. - r.a * .8 * calm) + r.rgb * .8 * calm;
+  r = rain(p + 2., .27, .1, 13., .012, px, vec3(1., .44, .56), vec3(1., .78, .5), .3);
+  col = col * (1. - r.a * .8 * calm) + r.rgb * .8 * calm;
+  }
+  // where we began: a small light that keeps calling
+  float hd = length(p - uHome.xy), ring = fract(uT * .45);
+  col += vec3(1., .86, .62) * uHome.z * (.55 * exp(-hd * hd * 260.) + .5 * (1. - ring) * exp(-pow((hd - ring * .16) * 60., 2.)));
+  float bank = smoothstep(-.35, -1.15, vN.y + .3 * (fbm3(p * 1.3 + vec2(uT * .02, 0.)) - .5));
+  col = mix(col, vec3(.42, .26, .46), bank * .5 * far);
+  o = vec4(col, 1.);
+}`;
+  function prog(vs, fs) {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) || "shader");
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
+    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name.replace(/\[0\]$/, ""); u[nm] = gl.getUniformLocation(p, nm); }
+    return { p, u };
+  }
+  const P_DOT = prog(VS_DOT, FS_DOT), P_BG = prog(VS_BG, FS_BG);
+
+  // ---------- textures: noise for cloud and mist; the giant heart's inner glow and the light along its rim
+  let sd = 20261211;
+  const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const nb = new Uint8Array(256 * 256); for (let i = 0; i < nb.length; i++) nb[i] = rnd() * 256;
+  const texN = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texN);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, nb);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const HS = 256, hb = new Uint8Array(HS * HS * 2);
+  {
+    const fillA = new Float32Array(HS * HS), rimA = new Float32Array(HS * HS);
+    for (let y = 0; y < HS; y++) for (let x = 0; x < HS; x++) {
+      const wx = ((x + 0.5) / HS - 0.5) * 3.2, wy = ((y + 0.5) / HS - 0.5) * 3.2;
+      let inside = false, near = 9;
+      for (let i = 0, j = curve.length - 1; i < curve.length; j = i, i += 20) {
+        const a = curve[i], b = curve[j];
+        if ((a[1] > wy) !== (b[1] > wy) && wx < ((b[0] - a[0]) * (wy - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+        const dd = Math.hypot(a[0] - wx, a[1] - wy); if (dd < near) near = dd;
+      }
+      fillA[y * HS + x] = inside ? 1 : 0;
+      rimA[y * HS + x] = Math.exp(-near * near * 700) + 0.22 * Math.exp(-near * 11);
+    }
+    const blur = (a, r) => {
+      const t = new Float32Array(a.length);
+      for (let pass = 0; pass < 3; pass++) {
+        for (let y = 0; y < HS; y++) { let s = 0; for (let x = -r; x <= r; x++) s += a[y * HS + Math.min(HS - 1, Math.max(0, x))]; for (let x = 0; x < HS; x++) { t[y * HS + x] = s / (2 * r + 1); s += a[y * HS + Math.min(HS - 1, x + r + 1)] - a[y * HS + Math.max(0, x - r)]; } }
+        for (let x = 0; x < HS; x++) { let s = 0; for (let y = -r; y <= r; y++) s += t[Math.min(HS - 1, Math.max(0, y)) * HS + x]; for (let y = 0; y < HS; y++) { a[y * HS + x] = s / (2 * r + 1); s += t[Math.min(HS - 1, y + r + 1) * HS + x] - t[Math.max(0, y - r) * HS + x]; } }
+      }
+    };
+    blur(fillA, 7);
+    for (let i = 0; i < HS * HS; i++) { hb[i * 2] = Math.min(255, fillA[i] * 255); hb[i * 2 + 1] = Math.min(255, rimA[i] * 255); }
+  }
+  const texH = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texH);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, HS, HS, 0, gl.RG, gl.UNSIGNED_BYTE, hb);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  // ---------- the pictures. Each starts as one plain pixel and is replaced when its file arrives; the story waits for them (not for ever).
+  const PICS = [["nebula", "uNeb", [10, 10, 26], true], ["sun", "uSunT", [255, 170, 40], false], ["moon", "uMoonT", [214, 150, 160], false], ["corona", "uCor", [0, 0, 0], false], ["planets", "uPl", [150, 150, 190], false]];
+  let ready = false, pending = 0;
+  const picTex = PICS.map(([key, , rgb, mirror], i) => {
+    const t = gl.createTexture(), wrap = mirror ? gl.MIRRORED_REPEAT : gl.CLAMP_TO_EDGE;
+    const bind = () => { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, t); };
+    bind();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(rgb));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+    const url = assets && assets[key];
+    if (url) {
+      pending++;
+      const im = new Image();
+      const done = ok => {
+        if (dead) return;
+        if (ok) {
+          bind();
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        }
+        if (--pending === 0) ready = true;
+      };
+      im.onload = () => done(true); im.onerror = () => done(false);
+      im.src = url;
+    }
+    return t;
+  });
+  if (!pending) ready = true;
+  const giveUp = setTimeout(() => { ready = true; }, 6000);
+
+  // ---------- geometry
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
+  const inst = new Float32Array(N * 6), instBuf = gl.createBuffer();
+  const vaoDot = gl.createVertexArray();
+  gl.bindVertexArray(vaoDot);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferData(gl.ARRAY_BUFFER, inst.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(1, 1);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16); gl.vertexAttribDivisor(2, 1);
+  const vaoBg = gl.createVertexArray();
+  gl.bindVertexArray(vaoBg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  // ---------- the story: inside the bead until it is touched, then the long pull back; a touch turns it round
+  const T_IN = 10, ZOOM = 26, END = T_IN + ZOOM + 2.5;
+  let W = 0, H = 0, DPR = 1, dprCap = Math.min(window.devicePixelRatio || 1, 2);
+  let clock = 0, pos = 0, dir = 1, last = 0, shown = false, ended = false, go = false, waiting = false;
+  const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (x * 6 - 15) + 10); };
+  // ---------- the sky's story: where the sun and the moon are at each moment
+  const HK = 0.23 / 1.25, TH0 = 0.16, TH1 = Math.PI - 0.13, CEN = [0, 0.02];
+  function onHeart(th, sgn) {                    // the point of the heart's outline at this angle from its lower tip
+    const dx = sgn * Math.sin(th), dy = -Math.cos(th);
+    let lo = 0.3, hi = 2.2;
+    for (let i = 0; i < 26; i++) { const r = (lo + hi) / 2, x = dx * r, y = dy * r, a = x * x + y * y - 1; if (a * a * a - x * x * y * y * y < 0) lo = r; else hi = r; }
+    return [dx * lo * HK, (dy * lo - 0.12) * HK];
+  }
+  const bez = (a, b, c, t) => [(1 - t) * (1 - t) * a[0] + 2 * t * (1 - t) * b[0] + t * t * c[0], (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * b[1] + t * t * c[1]];
+  const tipS = onHeart(TH0, -1), tipM = onHeart(TH0, 1), topS = onHeart(TH1, -1), topM = onHeart(TH1, 1);
+  function story(t) {
+    let th = 0, sun, moon, rs = 0.034, rm = 0.026, dia = 0;
+    if (t < 5.5) {                               // each alone, then drawn to the other until they touch
+      const e = sm(t / 5.5);
+      sun = bez([-0.19, 0.17], [-0.25, -0.10], tipS, e); moon = bez([0.20, 0.02], [0.23, -0.20], tipM, e);
+    } else if (t < 16) {                         // they go up together, he on one side and she on the other, and the line they leave is a heart
+      const x = (t - 5.5) / 10.5, e = x * x * (3 - 2 * x);
+      th = TH0 + (TH1 - TH0) * e; sun = onHeart(th, -1); moon = onHeart(th, 1);
+    } else {                                     // they meet again at the top, come to the middle, and she stands before him
+      th = TH1 + (Math.PI + 0.1 - TH1) * sm((t - 16) / 1.5);
+      const es = sm((t - 16) / 3.5), em = sm((t - 16) / 5);
+      sun = bez(topS, [-0.05, 0.10], CEN, es); rs = 0.034 + 0.038 * es;
+      moon = bez(topM, [0.17, 0.13], CEN, em); rm = 0.026 + 0.0475 * em;
+      dia = sm((t - 23.5) / 1.8);
+      moon[0] -= 0.0052 * dia; moon[1] -= 0.0052 * dia;
+    }
+    const dd = Math.hypot(sun[0] - moon[0], sun[1] - moon[1]);
+    const c = Math.min(1, Math.max(0, (rs + rm - dd) / (2 * rs)));
+    return { th, sun, moon, rs, rm, dia, ecl: t < 16 ? 0 : c * c * (3 - 2 * c) };
+  }
+  function resize() {
+    const r = root.getBoundingClientRect();
+    W = Math.round(r.width); H = Math.round(r.height);
+    if (!W || !H) { W = 0; return; }
+    DPR = Math.min(window.devicePixelRatio || 1, dprCap);
+    const w = Math.round(W * DPR), h = Math.round(H * DPR);
+    if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+    gl.viewport(0, 0, w, h);
+  }
+  function tap() {
+    if (!go) { go = true; dir = 1; }            // inside the bead: begin the pull back
+    else dir = -dir;
+  }
+  function draw() {
+    const asp = W / H;
+    const h0 = (0.6 * RAD) / Math.hypot(1, asp), h1 = Math.max(1.22, 1.1 / asp);
+    const e = sm((pos - T_IN) / ZOOM);
+    const lh = Math.log(h0 * 0.84) + (Math.log(h0) - Math.log(h0 * 0.84)) * sm(pos / T_IN) + (Math.log(h1) - Math.log(h0)) * e;
+    const h = Math.exp(lh);
+    const g = Math.pow(Math.min(1, Math.max(0, (h - h0) / (h1 - h0))), 1.45);
+    const out = sm((e - 0.86) / 0.14);                       // 1 when the whole heart is in view
+    const beat = 1 + out * 0.018 * (Math.pow(Math.max(0, Math.sin(clock * 1.9)), 6) + 0.6 * Math.pow(Math.max(0, Math.sin(clock * 1.9 - 0.5)), 6));
+    const hx = dots[HOME][0] * beat, hy = (dots[HOME][1] - HCY) * beat + HCY;
+    const cx = hx + (0 - hx) * g, cy = hy + (HCY - 0.06 - hy) * g;
+    const ppu = (H * DPR) / (2 * h);
+    const sweep = (clock * 0.11) % 1;
+    // lightning: one strike in every stretch of 3.4 s, at a moment and a place of its own; a flash, then a weaker second one
+    const slot = Math.floor(clock / 3.4), hsh = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    const since = clock - (slot * 3.4 + hsh(slot) * 1.9);
+    const flash = since < 0 ? 0 : Math.min(1, Math.exp(-since * 9) + (since > 0.14 ? 0.75 * Math.exp(-(since - 0.14) * 12) : 0) + (since > 0.3 && hsh(slot + 0.5) > 0.5 ? 0.5 * Math.exp(-(since - 0.3) * 10) : 0));
+    const boltX = (hsh(slot * 1.7 + 3) - 0.5) * 0.36;
+    for (let i = 0; i < N; i++) {
+      const k = (i === HOME ? 0 : i < HOME ? i + 1 : i) * 6, d = dots[i];   // ours goes first: alone, it is all that need be drawn
+      inst[k] = d[0] * beat - cx; inst[k + 1] = (d[1] - HCY) * beat + HCY - cy; inst[k + 2] = RAD * beat; inst[k + 3] = i * 1.618 + 0.37;
+      inst[k + 4] = i === HOME ? 6 : i === TIDE ? 5 : i === MEAD ? 4 : i === MORN ? 3 : i === STORM ? 2 : 1;
+      let ds = Math.abs(i / N - sweep); ds = Math.min(ds, 1 - ds);
+      let b = out * (0.75 * Math.exp(-ds * ds * 900) + 0.10 * Math.sin(clock * 2.3 + i * 2.4));
+      if (i === HOME) b += out * (0.9 + 0.3 * Math.sin(clock * 1.1 + 2));
+      if (i === TIDE) b += out * (0.8 + 0.3 * Math.sin(clock * 1.0 + 1));
+      if (i === MEAD) b += out * (0.8 + 0.3 * Math.sin(clock * 0.9 + 4));
+      if (i === MORN) b += out * (0.8 + 0.3 * Math.sin(clock * 1.3));
+      if (i === STORM) b += out * (0.7 + 0.5 * Math.sin(clock * 3.1));
+      inst[k + 5] = b;
+    }
+    gl.disable(gl.BLEND);
+    const covered = Math.hypot(h * asp, h) + Math.hypot(cx - hx, cy - hy) < RAD * 0.97;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texN);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texH);
+    for (let i = 0; i < picTex.length; i++) { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, picTex[i]); }
+    if (!covered) {
+      gl.useProgram(P_BG.p); gl.bindVertexArray(vaoBg);
+      gl.uniform1i(P_BG.u.uN, 0); gl.uniform1i(P_BG.u.uH, 1); gl.uniform1f(P_BG.u.uT, clock);
+      gl.uniform4f(P_BG.u.uCam, cx, cy, h * asp, h);
+      gl.uniform3f(P_BG.u.uHome, hx, hy, out);
+      gl.uniform4f(P_BG.u.uK, ppu, beat, sm((e - 0.5) / 0.4), (beat - 1) / 0.018);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    gl.useProgram(P_DOT.p); gl.bindVertexArray(vaoDot);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst);
+    gl.uniform1i(P_DOT.u.uN, 0); gl.uniform1f(P_DOT.u.uT, clock);
+    for (let i = 0; i < PICS.length; i++) gl.uniform1i(P_DOT.u[PICS[i][1]], 2 + i);
+    gl.uniform3f(P_DOT.u.uFlash, flash, boltX, slot);
+    gl.uniform2f(P_DOT.u.uSide, SIDE[0], SIDE[1]);
+    gl.uniform1f(P_DOT.u.uS, 600);
+    gl.uniform1f(P_DOT.u.uW, 600);
+    const st = story(Math.min(clock, 600));
+    gl.uniform3f(P_DOT.u.uSun, st.sun[0], st.sun[1], st.rs); gl.uniform3f(P_DOT.u.uMoon, st.moon[0], st.moon[1], st.rm);
+    gl.uniform4f(P_DOT.u.uC, st.th, st.ecl, st.dia, Math.min(clock, 600));
+    gl.uniform2f(P_DOT.u.uView, 1 / (h * asp), 1 / h); gl.uniform1f(P_DOT.u.uPx, ppu);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, covered ? 1 : N);
+    gl.bindVertexArray(null);
+  }
+
+  // ---------- looking in: "#info" says how the device is doing
+  let infoEl = null, iN = 0, iSum = 0, iWorst = 0, iAt = 0, stepped = "";
+  if (/info/.test(String(location.hash) + String(location.search))) {
+    infoEl = document.createElement("pre");
+    infoEl.style.cssText = "position:absolute;left:8px;top:calc(8px + env(safe-area-inset-top,0px));margin:0;padding:6px 8px;font:11px/1.35 ui-monospace,monospace;color:#cfe;background:rgba(0,0,0,.55);border-radius:6px;pointer-events:none;z-index:5;white-space:pre";
+    root.appendChild(infoEl);
+  }
+  function info(raw, now) {
+    iN++; iSum += raw; if (raw > iWorst) iWorst = raw;
+    if (now - iAt < 1000) return;
+    const ri = gl.getExtension("WEBGL_debug_renderer_info");
+    infoEl.textContent = "screen " + W + "x" + H + " @" + +(window.devicePixelRatio || 1).toFixed(2) + "  drawn " + glc.width + "x" + glc.height + " (x" + DPR.toFixed(2) + ")\n"
+      + (1000 / (iSum / iN)).toFixed(0) + " fps  mean " + (iSum / iN).toFixed(1) + " ms  worst " + iWorst.toFixed(0) + " ms" + (stepped ? "  " + stepped : "") + "\n"
+      + (ri ? String(gl.getParameter(ri.UNMASKED_RENDERER_WEBGL)).slice(0, 60) : "");
+    iN = 0; iSum = 0; iWorst = 0; iAt = now;
+  }
+  // If the device cannot keep up, give up a little sharpness, once and late, and take it back if that did not help.
+  const pace = { n: 0, sum: 0, at: 0, state: 0, was: 0, base: 0 };
+  function watch(raw, now) {
+    if (pace.state === 3 || raw > 250) return;
+    pace.n++; pace.sum += raw;
+    if (!pace.at) pace.at = now;
+    if (now - pace.at < 4000) return;
+    const mean = pace.sum / pace.n; pace.n = 0; pace.sum = 0; pace.at = now;
+    if (pace.state === 0) { if (mean > 24 && clock > 6) { pace.state = 1; pace.was = mean; pace.base = dprCap; dprCap = DPR * 0.84; stepped = "eased"; resize(); } }
+    else if (pace.state === 1) { if (mean > pace.was * 0.9) { dprCap = pace.base; stepped = "eased, undone"; resize(); } pace.state = 3; }
+  }
+
+  function frame(now) {
+    if (dead) return;
+    raf = requestAnimationFrame(frame);
+    if (!W) { resize(); if (!W) return; }
+    if (!ready) { last = 0; return; }
+    const raw = last ? now - last : 16.7; last = now;
+    const dt = Math.min(0.05, raw / 1000);
+    clock += dt;
+    // it stays inside the bead until it is touched; the ring says so
+    pos = Math.min(go ? END : T_IN, Math.max(0, pos + dir * dt * (dir < 0 ? 1.7 : go && pos < T_IN ? 3 : 1)));
+    if (dir < 0 && pos < T_IN * 0.5) { pos = T_IN * 0.5; dir = 1; go = false; }
+    const w = !go && clock > 26.5;
+    if (w !== waiting) { waiting = w; root.classList.toggle("wait", w); }
+    draw();
+    if (!shown) { shown = true; root.classList.add("on"); }
+    const atEnd = pos >= END - 0.01 && dir > 0;
+    if (atEnd !== ended) { ended = atEnd; root.classList.toggle("end", ended); }
+    watch(raw, now);
+    if (infoEl) info(raw, now);
+  }
+  const onKey = ev => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); tap(); } };
+  const onVis = () => { last = 0; };
+  glc.addEventListener("pointerdown", tap, { passive: true });
+  glc.addEventListener("keydown", onKey);
+  window.addEventListener("resize", resize, { passive: true });
+  document.addEventListener("visibilitychange", onVis);
+  resize();
+  raf = requestAnimationFrame(frame);
+  return function () {
+    dead = true; cancelAnimationFrame(raf); clearTimeout(giveUp);
+    glc.removeEventListener("pointerdown", tap); glc.removeEventListener("keydown", onKey);
+    window.removeEventListener("resize", resize); document.removeEventListener("visibilitychange", onVis);
+    if (infoEl) infoEl.remove();
+    const lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+  };
+}
