@@ -1,0 +1,7 @@
+// Static markup for /hearts-v25. The engine draws everything into the one canvas; React never re-renders it.
+export const MARKUP = `
+  <canvas id="hv25-gl" tabindex="0" role="img" aria-label="A sheet of cream paper on a dark wooden desk in warm lamplight, seen from straight above, with two round brass inkwells over it: gold ink on the left, rose ink on the right. The desk, the sheet, the inkwells and the quills are photographs; the ink and the light are drawn live. A white quill with a gold tip comes in from the left, dips into the gold ink and writes an M on the left of the sheet. A white quill with a rose tip comes in from the right, dips into the rose ink and writes an S on the right. Each dips again. Their nibs meet under the two letters, and a drop of gold and rose ink runs together there. From that drop each quill draws its own side of one heart round its letter, in thick and thin strokes: gold on the left, rose on the right. The nibs meet again where the heart dips, and the inks run together once more. Then the two quills are laid down under the heart, crossed. The ink dries, the lamp's light runs round the heart, and it beats. After a touch the view pulls back: the sheet is inside a glass bead, one of many on the outline of a giant heart; thirteen of the beads hold scenes and the rest are empty glass."></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
