@@ -1,0 +1,7 @@
+// Static markup for /hearts-v24. The engine draws everything into the one canvas; React never re-renders it.
+export const MARKUP = `
+  <canvas id="hv24-gl" tabindex="0" role="img" aria-label="A round wooden tray on a red tartan blanket in warm lamplight, with two white mugs on it: one with a gold rim and a gold heart on the left, one with a rose rim and a rose heart on the right. The room, the blanket, the tray, the mugs and the jug are photographs; the chocolate, the steam and the light are drawn live. A copper jug comes down and fills the gold mug with hot chocolate, and a thread of steam rises from it alone. Then the jug turns round and fills the rose mug, and its steam rises too. Three small marshmallows float in each. The two steams lean to each other and cross, and each goes on up the far side of a heart: the gold steam draws the half over the rose mug, the rose steam the half over the gold mug. They meet again where the heart dips. Then a mote of light rises from each mug into the half of the heart above it and writes a letter there: a gold M on the left, a rose S on the right. The heart glows and beats. After a touch the view pulls back: the tray is inside a glass bead, one of many on the outline of a giant heart; twelve of the beads hold scenes and the rest are empty glass."></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
