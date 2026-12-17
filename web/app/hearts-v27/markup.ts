@@ -1,0 +1,7 @@
+// Static markup for /hearts-v27. The engine draws everything into the one canvas; React never re-renders it.
+export const MARKUP = `
+  <canvas id="hv27-gl" tabindex="0" role="img" aria-label="A giant heart drawn in glass beads floats in the dark among small falling hearts; fourteen of the beads hold scenes and the rest are empty glass. The letters M and S, with a heart between them, show inside it. Then the view pulls back by itself. The dark the heart floats in is the dark inside a glass bottle with a cork; the letters go into the bottle with it. The bottle stands on a wooden shelf among other bottles, each with a glowing heart of beads in it; there are shelves above and below, and more beside them, thousands of bottles. The shelves fill the lit window of a shop with a striped awning and a lamp at each side. The shop is one of very many, in blocks with dark lanes between them, each window glowing gold or rose. They become the lights of one city, and the city one patch of light on the night side of the Earth, which hangs among stars with day breaking on its right edge. A small light keeps pulsing where the heart is. A touch turns the view round and it goes back in. The bottle, the wood of the shelves, the shop front, the city's lights and the Earth are photographs; the hearts in the bottles and the stars are drawn live."></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
