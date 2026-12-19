@@ -1,0 +1,8 @@
+// Static markup for /hearts-v35. The engine draws the beads into the first canvas and three.js draws the trains, the line and the meadow into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv35-gl" tabindex="0" role="img" aria-label="A small railway in a meadow late in the day, seen from a little above, like a model: a double line on a bed of gravel, grass with flowers, trees, some with gold leaves and some in rose blossom. A gold steam engine with two coaches runs along one track alone, puffing white smoke. Then a rose one with two coaches, alone, some way behind on the other track. The rose one catches up; where they draw level the two run on side by side, and from then on their puffs of smoke are small hearts, gold from the one and rose from the other. The day turns to dusk. Lamps along the line come on one after another, gold ones up the one side and rose ones up the other, and the eye rises until the whole line is seen: it is a heart. Small lights on the grass inside it write an M in gold and an S in rose, all the lamps glow with each beat, and the two trains go on round the heart together. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; twenty-two of the beads hold scenes and the rest are empty glass. The trains, the line and the meadow are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv35-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
