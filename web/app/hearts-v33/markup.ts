@@ -1,0 +1,8 @@
+// Static markup for /hearts-v33. The engine draws the beads into the first canvas and three.js draws the fireworks, the sky and the water into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv33-gl" tabindex="0" role="img" aria-label="Night over still water, with low dark hills and a few lamps on the far shore, and stars. On the left a gold rocket climbs alone, leaving a line of sparks, and opens into a round gold burst that droops and fades. On the right a rose rocket climbs alone and opens into a rose burst that crackles and fades. Then a gold rocket and a rose one go up together from the middle, winding round each other as they climb, and open as one: a heart of sparks, gold on its left side and rose on its right. Its sparks do not fall; they stay where they are and twinkle. Inside the heart one spark writes an M in gold and another writes an S in rose. Then smaller bursts in gold, rose and white open all round it. When the sky is quiet again the heart is still there with the two letters in it, mirrored in the water below, and it glows with each beat. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; twenty of the beads hold scenes and the rest are empty glass. The sparks, the sky and the water are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv33-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
