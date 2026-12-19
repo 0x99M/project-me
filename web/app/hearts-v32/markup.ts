@@ -1,0 +1,8 @@
+// Static markup for /hearts-v32. The engine draws the beads into the first canvas and three.js draws the magnets and the filings into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv32-gl" tabindex="0" role="img" aria-label="A dark sheet lies under a lamp, strewn with fine iron filings that glint like sparks. On it are two magnets, far from each other, each one half of a heart: a gold half on the left with a raised M on it, and a rose half on the right with a raised S. Each glides slowly over the sheet, alone, in its own pool of light. The filings near it turn to face it and stand up along its rim like fur; where it has passed, they lie as it left them. The two come nearer, and the filings between them line up in arcs from one to the other. Then, within reach, they do not glide any more: they are pulled, and snap together, and the two halves are one heart. A wave runs out through the filings. All the filings now draw in round the heart, line after line, each line a larger heart round the last, and they turn gold on his side and rose on hers. The letters glow, and with each beat a wave runs out through the lines. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; nineteen of the beads hold scenes and the rest are empty glass. The magnets, the filings and the light are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv32-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
