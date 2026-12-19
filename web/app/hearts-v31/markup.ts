@@ -1,0 +1,8 @@
+// Static markup for /hearts-v31. The engine draws the beads into the first canvas and three.js draws the clockwork into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv31-gl" tabindex="0" role="img" aria-label="A watch movement in the shape of a heart lies on a dark bench under a lamp: a dark plate with a fine round pattern, a polished rim that is gold on the left and rose on the right, and on the plate many toothed wheels, gold ones on the left and rose ones on the right, each with a jewel at its middle. None of them moves. Only two wheels turn, each alone, each in its own small pool of light: a gold one on the left and a rose one on the right, with a gap between them; the windows in each are cut in the shape of hearts. The two slow down, slide toward each other, and their teeth meet. For a moment they are almost still; then they begin to turn together, tooth in gap, and every wheel in the heart turns with them. The light spreads over the whole movement. Below the two, the balance wheel begins to swing to and fro on its blue spring. The jewels light up one after another, amber on his side and ruby on hers, and on two striped bridges a gold M and a rose S begin to glow. The heart beats. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; eighteen of the beads hold scenes and the rest are empty glass. The wheels, the plate, the jewels and the light are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv31-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
