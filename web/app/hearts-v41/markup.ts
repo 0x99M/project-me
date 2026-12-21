@@ -1,0 +1,8 @@
+// Static markup for /hearts-v41. The engine draws the beads into the first canvas and three.js draws the hill, the two trees and their crown into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv41-gl" tabindex="0" role="img" aria-label="A grassy hilltop at dawn, far hills behind it. A gold sapling comes up out of the grass alone and grows, straight and slender, with a few gold leaves. A rose sapling, alone, comes up a little way off, with a few rose blossoms. Then each leans toward the other; their tips reach across the gap and touch. They wind round each other, climbing, gold and rose in turns like a rope, and above the winding each spreads its boughs to its own side. Leaves open along the boughs as they grow: gold leaves on one tree and rose blossom on the other, and together the two crowns are one heart, gold in its left half and rose in its right. Small flowers spread through the grass from the foot of each stem. Pale blossom opens along an M in the gold half and an S in the rose half. The day ends golden, the sun low behind the crown in the heart's dip; leaves and petals drift down. With each beat the crown swells a little and brightens. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; twenty-eight of the beads hold scenes and the rest are empty glass. The hill and the trees are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv41-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
