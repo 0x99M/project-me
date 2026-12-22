@@ -1,0 +1,8 @@
+// Static markup for /hearts-v42. The engine draws the beads into the first canvas and three.js draws the night, the lake and the two ribbons of light into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv42-gl" tabindex="0" role="img" aria-label="A polar night over a frozen lake: stars, a line of snowy mountains, firs along the far shore, and all of it lying again in the dark ice. A gold ribbon of light wakes in the left of the sky, rays standing up from it, and wanders there alone. A rose ribbon, alone, wakes in the right of the sky. Then each leans toward the other across the night until their ends touch; there is a brightness where they meet, and a wave of light runs out through both: one arc now, from one side of the sky to the other. The arc curls: its middle sinks, its ends come up and round and close, and the two ribbons are one heart, gold in its left half and rose in its right. Stars fall out of the high sky into the heart and write an M in the gold half and an S in the rose half. The snow and the ice take the colours, and the whole heart lies in the lake as well, upside down. With each beat the heart brightens. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; twenty-nine of the beads hold scenes and the rest are empty glass. The night, the lake and the lights are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv42-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
