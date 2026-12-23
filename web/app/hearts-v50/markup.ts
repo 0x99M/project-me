@@ -1,0 +1,8 @@
+// Static markup for /hearts-v50. The engine draws the beads into the first canvas and three.js draws the window and the drops into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv50-gl" tabindex="0" role="img" aria-label="A window at evening, misted over. Behind it the lights of a town are soft rounds, gold on one side and rose on the other. A raindrop that holds the gold light runs down the glass alone, stopping and going, and its clear trail mists over again behind it. Then a drop that holds the rose light runs down alone on the other side. Then two drops swell high on the glass, a gold one and a rose one. Each lets a small bead go; the two beads run inward and down and meet, one bead of both lights. Then the two great drops let go and run down, out and round and in again, and meet at the bottom: one drop, gold in one half and rose in the other. The clear lines they have left in the mist are a heart, and the lights of the town shine through it. A finger's width of mist clears in each half: an M and an S. With each beat the lights brighten. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; thirty-seven of the beads hold scenes and the rest are empty glass. The window and the drops are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv50-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
