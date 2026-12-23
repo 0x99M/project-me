@@ -1,0 +1,8 @@
+// Static markup for /hearts-v44. The engine draws the beads into the first canvas and three.js draws the garden, the wands and the bubbles into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv44-gl" tabindex="0" role="img" aria-label="A garden in afternoon light, out of focus, and before it a wooden ledge with two bubble wands standing on it, a gold one and a rose one, a film of soap in each ring. A breeze comes: the film in the gold ring swells into a bubble, lets go, and drifts up alone, wobbling. Then a rose bubble leaves the other ring and drifts alone on its own side. The air carries the two toward each other; they touch and snap together into a double bubble, one bright wall between them, gold on the left and rose on the right. Small bubbles leave both wands and rise after them, and settle beneath the two, row under row, down to a single one: the cluster is a heart, the two great bubbles the top of it. Fine fizz rises inside the gold bubble into an M and inside the rose bubble into an S. With each beat the heart brightens. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; thirty-one of the beads hold scenes and the rest are empty glass. The garden, the wands and the bubbles are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv44-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
