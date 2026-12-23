@@ -1,0 +1,8 @@
+// Static markup for /hearts-v46. The engine draws the beads into the first canvas and three.js draws the table, the funnels and the sand into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv46-gl" tabindex="0" role="img" aria-label="A dark slate table in a wooden frame under a warm lamp. Over it hang two brass funnels on long cords, one filled with gold sand and one with rose sand. The gold funnel swings out over the slate and its sand begins to run: loop over loop, each turned a little from the last, it lays a flower of gold sand, alone. Then the rose funnel lays a rose flower on its own side, alone. The sand stops. The two funnels swing toward each other and touch above the table. They go on together, side by side: down the two sides and up the middle, three times round, each time a little smaller. What they have drawn is a heart of sand, gold in one half and rose in the other, with a flower in each half. The funnels swing back and hang still. Pale grains fall into the middles of the two flowers: an M in the gold one and an S in the rose one. With each beat the sand brightens. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; thirty-three of the beads hold scenes and the rest are empty glass. The table, the funnels and the sand are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv46-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
