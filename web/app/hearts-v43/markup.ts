@@ -1,0 +1,8 @@
+// Static markup for /hearts-v43. The engine draws the beads into the first canvas and three.js draws the table, the water and the paint into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv43-gl" tabindex="0" role="img" aria-label="A wooden table in daylight and on it a long tray of water, its surface sprinkled with pale spots of colour. Behind the tray stand two small pots of paint, gold and rose, a brush in each. The gold brush comes over the water and lets a drop fall: it spreads into a round, alone. The rose brush, alone, does the same a little way off. Then they take turns, drop after drop into their own rounds; rings run over the water, the rounds grow and press against each other until they touch and run together: one round, gold in its left half and rose in its right. The two brushes turn over, set the ends of their handles side by side at the top of the round and draw down through the middle together, and the round becomes a heart. Fine pale drops fall along an M in the gold half and an S in the rose half. With each beat the heart brightens. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; thirty of the beads hold scenes and the rest are empty glass. The table, the water and the paint are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv43-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
