@@ -1,0 +1,8 @@
+// Static markup for /hearts-v58. The engine draws the beads into the first canvas and three.js draws the house and all in it into the second, which lies over it; React never re-renders either.
+export const MARKUP = `
+  <canvas id="hv58-gl" tabindex="0" role="img" aria-label="A house seen from straight above, bare, grey and dim. A gold light brings things in through the door, one after another, and sets them down anyhow: a rug, a sofa, a table, two armchairs, a shelf, a lamp that does not burn, pots of bare twigs. The house is full, and cheerless. The gold light goes out to a rose light waiting outside, and brings it home. In the middle of the room the rose light touches the floor, once. From the touch it goes out through the whole house: the boards turn warm, the sun comes in at the windows, every thing turns right and finds its place, the lamp burns, the twigs leaf and bloom. A carpet spreads from where she stood, a heart, gold on the one side and rose on the other; flowers open round its edge, and the bare ground outside becomes a garden. The two lights sit side by side on the sofa. Small white flowers open, an M and an S. With each beat the house stirs. After a touch the view pulls back: all of it is inside a glass bead, one of many on the outline of a giant heart; forty-five beads hold scenes, the others are empty glass. The house and all in it are a scene in three dimensions, drawn live."></canvas>
+  <canvas id="hv58-3d" aria-hidden="true"></canvas>
+  <div class="tap" aria-hidden="true"></div>
+  <p class="next" lang="en">M <span>&#9829;&#xFE0E;</span> S</p>
+  <p class="nope">هذا المتصفّح لا يستطيع عرض هذه الصفحة.</p>
+`;
