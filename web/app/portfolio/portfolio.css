@@ -321,7 +321,7 @@ a:hover .pf-arrow {
   inset: 0;
 }
 
-/* Four app orbs on a circle 41% of the stage out, at 12, 3, 6 and 9 o'clock. */
+/* Three app orbs on a circle 41% of the stage out, at 12, 4 and 8 o'clock. */
 .pf-satellite {
   position: absolute;
   left: 50%;
@@ -335,15 +335,11 @@ a:hover .pf-arrow {
 }
 
 .pf-sat-2 {
-  transform: translate(137%, 0);
+  transform: translate(118.6%, 68.5%);
 }
 
 .pf-sat-3 {
-  transform: translate(0, 137%);
-}
-
-.pf-sat-4 {
-  transform: translate(-137%, 0);
+  transform: translate(-118.6%, 68.5%);
 }
 
 .pf-spark {
@@ -396,15 +392,9 @@ a:hover .pf-arrow {
   padding-bottom: 96px;
 }
 
-@media (min-width: 560px) {
+@media (min-width: 900px) {
   .pf-strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (min-width: 1080px) {
-  .pf-strip {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -759,7 +749,6 @@ a:hover .pf-arrow {
   .pf-bob1 { animation: pf-bob 5.2s ease-in-out infinite; }
   .pf-bob2 { animation: pf-bob 6.4s ease-in-out -2s infinite; }
   .pf-bob3 { animation: pf-bob 5.8s ease-in-out -4s infinite; }
-  .pf-bob4 { animation: pf-bob 6s ease-in-out -1s infinite; }
   .pf-spark { animation: pf-twinkle 3.2s ease-in-out infinite; }
   .pf-waves svg { animation: pf-drift 22s linear infinite; }
   .pf-ticker-track { animation: pf-drift 36s linear infinite; }

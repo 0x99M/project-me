@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export type OrbName = "ox99m" | "shadowkit" | "dotpane" | "clipmer" | "shadowwidget";
+export type OrbName = "ox99m" | "shadowkit" | "clipmer" | "shadowwidget";
 
 type Mode = "still" | "webm" | "stack";
 

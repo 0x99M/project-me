@@ -34,22 +34,6 @@ const apps: App[] = [
     },
   },
   {
-    id: "dotpane",
-    name: "Dotpane",
-    meta: "Web app",
-    blurb: "Dashboards from small panes",
-    pitch:
-      "Write small HTML, CSS and JS panes and drop them on a dotted grid. Each one can call your APIs while your keys stay on the server. 400+ ready-made panes, and an MCP server so AI agents can build with it.",
-    color: { accent: "#c6f24a", buttonText: "#1a2306", glow: "rgba(61,227,106,.45)", tint: "rgba(198,242,74,.11)" },
-    link: { href: "https://dotpane.com", label: "dotpane.com" },
-    image: {
-      src: "/portfolio/dotpane.png",
-      alt: "A Dotpane canvas: weather, to-do, music and uptime panes on a dotted grid",
-      width: 1698,
-      height: 851,
-    },
-  },
-  {
     id: "clipmer",
     name: "Clipmer",
     meta: "Linux desktop",
@@ -90,7 +74,7 @@ const socials = [
   { label: "LinkedIn", href: "https://www.linkedin.com/in/mustafa-alsheikh/" },
 ];
 
-const tickerWords = ["Shadowkit", "Dotpane", "Clipmer", "ShadowWidget", "Small apps, built solo", "Linux · Android · Web"];
+const tickerWords = ["Shadowkit", "Clipmer", "ShadowWidget", "Small apps, built solo", "Linux · Android · Web"];
 
 function Arrow() {
   return (
@@ -193,7 +177,7 @@ export default function PortfolioPage() {
           </h1>
           <p className="pf-tagline pf-in pf-d3">Small apps, built solo.</p>
           <p className="pf-lede pf-in pf-d4">
-            Shadowkit, Dotpane, Clipmer and ShadowWidget: designed, built and run by one person, each with its own orb.
+            Shadowkit, Clipmer and ShadowWidget: designed, built and run by one person, each with its own orb.
           </p>
           <div className="pf-actions pf-in pf-d5">
             <a className="pf-btn" href="#shadowkit">
@@ -208,7 +192,7 @@ export default function PortfolioPage() {
         <div
           className="pf-stage-wrap pf-in pf-d2"
           role="img"
-          aria-label="The 0x99M orb in the middle, with the Shadowkit, Dotpane, Clipmer and ShadowWidget orbs circling it"
+          aria-label="The 0x99M orb in the middle, with the Shadowkit, Clipmer and ShadowWidget orbs circling it"
         >
           <div className="pf-stage">
             <svg className="pf-ring" viewBox="0 0 100 100" aria-hidden="true">
@@ -236,13 +220,6 @@ export default function PortfolioPage() {
               <div className="pf-satellite pf-sat-3">
                 <div className="pf-counter">
                   <div className="pf-bob3">
-                    <OrbVideo name="dotpane" size={180} eager />
-                  </div>
-                </div>
-              </div>
-              <div className="pf-satellite pf-sat-4">
-                <div className="pf-counter">
-                  <div className="pf-bob4">
                     <OrbVideo name="shadowwidget" size={180} eager />
                   </div>
                 </div>
@@ -301,6 +278,33 @@ export default function PortfolioPage() {
           <article className="pf-card pf-earlier-card">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              src="/portfolio/dotpane.png"
+              alt="A Dotpane canvas: weather, to-do, music and uptime panes on a dotted grid"
+              width={1698}
+              height={851}
+              loading="lazy"
+              decoding="async"
+            />
+            <div className="pf-earlier-body">
+              <p className="pf-earlier-meta">
+                <span className="pf-earlier-num">{hex(apps.length + 1)}</span> · Web app · Open source
+              </p>
+              <h3>Dotpane</h3>
+              <p>
+                Small HTML, CSS and JS panes on a dotted grid, calling your APIs while the keys stayed on the server. It
+                ran until December 2026.
+              </p>
+              <a className="pf-text-link" href="https://github.com/0x99M/dotpane" target="_blank" rel="noopener noreferrer">
+                Source on GitHub <Arrow />
+              </a>
+              <a className="pf-text-link" href="https://dotpane.com" target="_blank" rel="noopener noreferrer">
+                dotpane.com <Arrow />
+              </a>
+            </div>
+          </article>
+          <article className="pf-card pf-earlier-card">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               src="/portfolio/videos-recipes.png"
               alt="Videos.Recipes showing a recipe extracted from a video"
               width={1920}
@@ -310,7 +314,7 @@ export default function PortfolioPage() {
             />
             <div className="pf-earlier-body">
               <p className="pf-earlier-meta">
-                <span className="pf-earlier-num">{hex(5)}</span> · AI SaaS · Open source
+                <span className="pf-earlier-num">{hex(apps.length + 2)}</span> · AI SaaS · Open source
               </p>
               <h3>Videos.Recipes</h3>
               <p>
@@ -330,7 +334,7 @@ export default function PortfolioPage() {
           <article className="pf-card pf-earlier-card pf-earlier-text">
             <div className="pf-earlier-body">
               <p className="pf-earlier-meta">
-                <span className="pf-earlier-num">{hex(6)}</span> · Fintech SaaS
+                <span className="pf-earlier-num">{hex(apps.length + 3)}</span> · Fintech SaaS
               </p>
               <h3>Backtesting</h3>
               <p>
