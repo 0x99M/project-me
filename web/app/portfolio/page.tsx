@@ -69,8 +69,7 @@ const apps: App[] = [
 ];
 
 const socials = [
-  { label: "Follow on X", href: "https://x.com/0x99M", primary: true },
-  { label: "GitHub", href: "https://github.com/0x99M" },
+  { label: "GitHub", href: "https://github.com/0x99M", primary: true },
   { label: "LinkedIn", href: "https://www.linkedin.com/in/mustafa-alsheikh/" },
 ];
 
@@ -163,9 +162,6 @@ export default function PortfolioPage() {
             </a>
           ))}
           <a href="#earlier">Earlier work</a>
-          <a className="pf-btn pf-btn-small" href="https://x.com/0x99M" target="_blank" rel="noopener noreferrer">
-            Follow on X <Arrow />
-          </a>
         </nav>
       </header>
 
